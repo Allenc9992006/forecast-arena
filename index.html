@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forecast Arena — 台股相對報酬模型擂台</title>
+<meta name="description" content="台股開盤價、下月看法與個股技術分析（資料至 2026-12-04）。僅供研究參考，不構成投資建議。">
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<style>
+  :root { color-scheme: dark;
+    --color-bg: #0b1017; --color-fg: #e8edf3; --color-fg-muted: #9aa6b5; --color-panel: #111923; --color-border-line: #223041;
+    --color-ok: #26c281; --color-bad: #ff6b6b;
+    --font-anthropic-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --cds-border: #223041; --cds-chart-axis: #6b7889; --cds-chart-grid: #1c2733; --cds-chart-muted: #4a5868;
+    --cds-shadow-popover: 0 8px 28px rgba(0,0,0,.45); --cds-surface-popover: #16202c; --cds-text-secondary: #9aa6b5; }
+  html, body { margin: 0; background: var(--color-bg); }
+  .dash-skeleton { opacity: .45; transition: opacity .2s; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="fa-shim.js"></script>
+</head>
+<body>
+<div id="dash-root">
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  #dash-root { --dash-gutter: 0; }
+  .fa {
+    --color-bg: #0a0e14; --color-panel: #111822; --color-border-line: #1e2a38; --color-fg: #e6edf3; --color-fg-muted: #8b9bb0;
+    --color-ok: #3fb950; --color-bad: #f85149; --color-warn: #f5a524;
+    --cds-chart-grid: #1a2533; --cds-chart-axis: #3a4a5e; --cds-chart-reference: #f5a524; --cds-chart-muted: #3d5a80;
+    --cds-text-secondary: #8b9bb0; --cds-surface-popover: #0d141d; --cds-border: #2b3a4c; --cds-shadow-popover: 0 8px 24px rgba(0,0,0,.5);
+    --up: #ff4d4f; --dn: #26c281; --amber: #f5a524; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); font-size: 16px; line-height: 1.6;
+    padding: 0 0 48px; display: grid; gap: 28px;
+  }
+  .fa .wrap { padding: 0 clamp(14px, 3vw, 32px); display: grid; gap: 28px; }
+  .fa h2 { font-size: 22px; font-weight: 600; margin: 0 0 6px; letter-spacing: .01em; }
+  .fa h3 { font-size: 17px; font-weight: 600; margin: 18px 0 6px; }
+  .fa .sub { color: var(--color-fg-muted); font-size: 15px; margin: 0; }
+  .fa .note { color: var(--color-fg-muted); font-size: 15px; line-height: 1.7; margin: 14px 0 0; }
+  .fa .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .fa .up { color: var(--up); } .fa .dn { color: var(--dn); } .fa .flat { color: var(--color-fg-muted); }
+  .fa .ok { color: var(--color-ok); } .fa .bad { color: var(--color-bad); } .fa .warn { color: var(--amber); }
+  .fa .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 12px; padding: clamp(16px, 2.4vw, 26px); min-width: 0; }
+  .fa .err { color: var(--color-bad); }
+
+  /* top bar + ticker tape */
+  .fa .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px clamp(14px, 3vw, 32px) 0; }
+  .fa .brand { font-family: var(--mono); font-weight: 700; letter-spacing: .12em; font-size: 15px; color: var(--amber); }
+  .fa .brand b { color: var(--color-fg); font-weight: 700; }
+  .fa .asof { font-size: 14px; color: var(--color-fg-muted); display: flex; align-items: center; gap: 8px; }
+  .fa .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); display: inline-block; }
+  .fa .tape { border-top: 1px solid var(--color-border-line); border-bottom: 1px solid var(--color-border-line); background: #0d131c; overflow: hidden; white-space: nowrap; min-height: 44px; }
+  .fa .tape-track { display: inline-flex; gap: 0; will-change: transform; backface-visibility: hidden; transform: translate3d(0, 0, 0); }
+  .fa .tape-item { display: inline-flex; align-items: baseline; gap: 10px; padding: 11px 22px; border-right: 1px solid var(--color-border-line); font-size: 15px; }
+  .fa .tape-item .nm { color: var(--color-fg-muted); }
+  .fa .tape-item .px { font-family: var(--mono); font-weight: 600; }
+  .fa .tape-item .ch { font-family: var(--mono); font-size: 14px; }
+
+  /* search + favourites */
+  .fa .search { display: flex; gap: 10px; flex-wrap: wrap; }
+  .fa .search input { flex: 1 1 260px; min-width: 0; font: inherit; font-size: 18px; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--color-border-line); background: #0d141d; color: var(--color-fg); }
+  .fa .search input:focus { outline: 2px solid var(--amber); outline-offset: 1px; }
+  .fa .btn { font: inherit; font-size: 17px; font-weight: 600; padding: 12px 22px; border-radius: 10px; border: 1px solid var(--amber); background: var(--amber); color: #111; cursor: pointer; }
+  .fa .btn-ghost { background: transparent; color: var(--color-fg); border-color: var(--color-border-line); }
+  .fa .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; min-height: 36px; }
+  .fa .chip { font: inherit; font-size: 15px; display: inline-flex; gap: 8px; align-items: center; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--color-border-line); background: #0d141d; color: var(--color-fg); cursor: pointer; }
+  .fa .chip[aria-pressed="true"] { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+  .fa .chip .num { font-size: 14px; }
+
+  /* hero */
+  .fa .hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .fa .hero-name { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .fa .hero-name .t { font-size: 26px; font-weight: 700; }
+  .fa .hero-name .m { font-size: 14px; color: var(--color-fg-muted); border: 1px solid var(--color-border-line); padding: 2px 8px; border-radius: 6px; }
+  .fa .star { font-size: 26px; line-height: 1; background: none; border: none; cursor: pointer; color: var(--color-fg-muted); padding: 4px; }
+  .fa .star[aria-pressed="true"] { color: var(--amber); }
+  .fa .lbl { font-size: 14px; color: var(--color-fg-muted); text-transform: none; letter-spacing: .02em; }
+  .fa .big { font-family: var(--mono); font-size: clamp(40px, 6vw, 60px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .fa .mid { font-family: var(--mono); font-size: clamp(26px, 3.4vw, 34px); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fa .badge { display: inline-block; font-size: 20px; font-weight: 700; padding: 4px 14px; border-radius: 8px; border: 1px solid currentColor; }
+  .fa .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-top: 16px; }
+  .fa .kv .v { font-family: var(--mono); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* flow */
+  .fa .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .fa .flow a { display: block; text-decoration: none; color: var(--color-fg); padding: 12px 14px; border-radius: 10px; border: 1px solid var(--color-border-line); background: #0d141d; font-size: 15px; }
+  .fa .flow a:hover { border-color: var(--amber); }
+  .fa .flow .n { font-family: var(--mono); color: var(--amber); font-weight: 700; margin-right: 6px; }
+  .fa .step { display: flex; align-items: baseline; gap: 10px; }
+  .fa .step .n { font-family: var(--mono); color: #111; background: var(--amber); border-radius: 6px; padding: 0 8px; font-weight: 700; font-size: 16px; }
+
+  /* tables, charts */
+  .fa .tw { overflow-x: auto; }
+  .fa table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .fa th, .fa td { padding: 9px 10px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+  .fa th:first-child, .fa td:first-child { text-align: left; }
+  .fa th { color: var(--color-fg-muted); font-weight: 500; font-size: 14px; }
+  .fa tbody tr.clickable { cursor: pointer; } .fa tbody tr.clickable:hover { background: #142030; }
+  .fa .chart { position: relative; min-height: 300px; }
+  .fa .chart svg { display: block; width: 100%; }
+  .fa .chart text, .fa .lk-band text { fill: var(--cds-text-secondary); font-size: 13px; font-family: var(--mono); }
+  .fa .lk-band { position: relative; min-height: 100px; margin-top: 18px; } .fa .lk-band svg { display: block; width: 100%; }
+  .fa .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--color-fg); white-space: nowrap; z-index: 2; }
+  .fa .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+  .fa .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .fa .kpis .card { padding: 14px 16px; }
+  .fa .kpi-label { color: var(--color-fg-muted); font-size: 14px; }
+  .fa .kpi-value { font-family: var(--mono); font-size: 26px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .fa .kpi-note { color: var(--color-fg-muted); font-size: 13px; margin-top: 4px; }
+  .fa .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+  .fa .legend .chip { font-size: 13px; padding: 3px 10px; } .fa .legend .chip[aria-pressed="false"] { opacity: .4; }
+  .fa .sw { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+  .fa .dp-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; color: var(--color-fg-muted); margin: 10px 0; }
+  .fa .dp-key { display: inline-block; width: 16px; height: 8px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
+  .fa details { margin-top: 14px; } .fa details > summary { cursor: pointer; font-size: 16px; color: var(--amber); padding: 6px 0; }
+  .fa .cell-pass { color: var(--color-ok); } .fa .cell-fail { color: var(--color-bad); }
+  .fa .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--color-border-line); color: var(--color-fg-muted); font-size: 12px; margin-left: 6px; }
+  .fa tr.is-champ td:first-child { font-weight: 600; }
+  .fa .amend { margin: 0; padding-left: 1.2em; display: grid; gap: 10px; font-size: 14px; }
+  .fa dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 14px; color: var(--color-fg-muted); } .fa dt { color: var(--color-fg); font-weight: 600; } .fa dd { margin: 0; }
+  .fa .lede { font-size: 16px; margin: 6px 0 0; max-width: 80ch; }
+  .fa .tw-tall { max-height: 380px; overflow: auto; }
+
+  /* 5. open verification */
+  .fa .vf-form { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-top: 12px; }
+  .fa .vf-field { display: grid; gap: 4px; min-width: 0; }
+  .fa .vf-grow { flex: 1 1 280px; }
+  .fa .vf-block { margin-top: 12px; }
+  .fa .vf-field input, .fa .vf-field textarea { font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--color-border-line); background: #0d141d; color: var(--color-fg); min-width: 0; }
+  .fa .vf-field textarea { width: 100%; box-sizing: border-box; resize: vertical; font-family: var(--mono); font-size: 13px; }
+  .fa .vf-field input[type="date"] { color-scheme: dark; }
+  .fa .vf-tips { margin: 0; padding-left: 1.4em; display: grid; gap: 10px; font-size: 15px; line-height: 1.7; }
+  .fa .vf-steps { font-size: 15px; }
+
+  /* all-stocks side panel */
+  .fa .fab-dock { position: sticky; bottom: 0; height: 0; margin-top: -28px; z-index: 30; }
+  .fa .panel-dock { order: -1; position: sticky; top: 0; height: 0; margin-bottom: -28px; z-index: 31; }
+  .fa .all-fab { position: absolute; right: 24px; bottom: 96px; z-index: 30; display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 15px; font-weight: 700; padding: 12px 18px; border-radius: 999px; border: 1px solid rgba(245,165,36,.55); background: rgba(245,165,36,.12); color: var(--amber); cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.35); backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4); transition: background .2s, border-color .2s; }
+  .fa .all-fab:hover, .fa .all-fab[aria-expanded="true"] { background: rgba(245,165,36,.24); border-color: var(--amber); } .fa .all-fab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .fa .all-backdrop { position: absolute; left: 0; right: 0; top: 0; height: 100vh; background: rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 31; }
+  .fa .all-backdrop.is-open { opacity: 1; pointer-events: auto; }
+  .fa .all-panel { position: absolute; top: 0; right: 0; height: 100vh; width: min(560px, 94vw); box-sizing: border-box; overflow-y: auto; background: var(--color-panel); border-left: 1px solid var(--color-border-line); box-shadow: -12px 0 32px rgba(0,0,0,.5); z-index: 32; transform: translateX(100%); visibility: hidden; transition: transform .35s cubic-bezier(.2,.7,.2,1), visibility 0s linear .35s; padding: 20px clamp(16px, 3vw, 24px) 40px; display: grid; gap: 18px; align-content: start; }
+  .fa .all-panel.is-open { transform: none; visibility: visible; transition: transform .35s cubic-bezier(.2,.7,.2,1); }
+  .fa .all-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .fa .all-head .btn { padding: 8px 14px; }
+  .fa .all-sec { border-top: 1px solid var(--color-border-line); padding-top: 14px; min-width: 0; }
+  .fa .all-sec h3 { margin: 0 0 4px; }
+  .fa .all-sec .chart { min-height: 0; margin-top: 8px; }
+  .fa .all-k { font-family: var(--mono); color: #111; background: var(--amber); border-radius: 6px; padding: 0 7px; font-weight: 700; margin-right: 8px; font-size: 14px; }
+  .fa .all-hbars { display: grid; gap: 10px; margin-top: 10px; }
+  .fa .all-hrow { display: grid; grid-template-columns: 72px 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+  .fa .all-htrack { height: 14px; border-radius: 4px; background: #0d141d; overflow: hidden; }
+  .fa .all-hfill { height: 100%; border-radius: 4px; transition: width .7s cubic-bezier(.2,.7,.2,1); }
+  .fa .all-quad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .fa .all-qcell { background: #0d141d; border: 1px solid var(--color-border-line); border-radius: 8px; padding: 8px 12px; }
+  .fa .all-qcell .num { font-size: 20px; font-weight: 700; }
+  .fa .ol { display: grid; gap: 12px; align-content: start; }
+  .fa .ol-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .fa .ol-top { display: grid; grid-template-columns: minmax(150px, 200px) 1fr; gap: 18px; align-items: center; }
+  .fa .ol-gauge { position: relative; text-align: center; }
+  .fa .ol-gsvg { display: block; width: 100%; }
+  .fa .ol-gnum { font-family: var(--mono); font-size: 30px; font-weight: 700; margin-top: -40px; }
+  .fa .ol-glbl { font-size: 14px; color: var(--color-fg); }
+  .fa .ol-side { display: grid; gap: 14px; min-width: 0; }
+  .fa .ol-mrow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .fa .ol-mv { font-size: 22px; font-weight: 600; }
+  .fa .ol-mtrack { position: relative; height: 10px; border-radius: 5px; background: #1a2533; margin-top: 6px; overflow: hidden; }
+  .fa .ol-mfill { height: 100%; border-radius: 5px; transition: width 1s cubic-bezier(.2,.7,.2,1); }
+  .fa .ol-mtick { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: var(--color-fg); opacity: .6; }
+  .fa .ol-range { position: relative; min-height: 74px; }
+  .fa .ol-range svg { display: block; width: 100%; }
+  .fa .ol-range text { fill: var(--cds-text-secondary); font-size: 13px; font-family: var(--mono); }
+  @media (max-width: 520px) { .fa .ol-top { grid-template-columns: 1fr; } }
+  .fa .t-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 16px 0 4px; }
+  .fa .t-tab { font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--color-border-line); background: #0d141d; color: var(--color-fg-muted); cursor: pointer; text-align: left; }
+  .fa .t-tab b { color: var(--amber); margin-right: 4px; }
+  .fa .t-tab.is-on { color: var(--color-fg); border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); background: rgba(245,165,36,.08); }
+  .fa .t-pane { display: grid; gap: 14px; margin-top: 14px; }
+  .fa .t-pane[hidden] { display: none; }
+  .fa .t-block { border: 1px solid var(--color-border-line); border-radius: 10px; padding: 14px 16px; background: #0d141d; min-width: 0; }
+  .fa .t-bh { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .fa .t-bh h3 { margin: 0; }
+  .fa .t-q { margin: 4px 0 8px; color: var(--color-fg-muted); font-size: 15px; }
+  .fa .t-h4 { font-size: 15px; margin: 14px 0 4px; }
+  .fa .t-st { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .fa .t-ok { color: var(--color-ok); } .fa .t-wait { color: var(--amber); } .fa .t-need { color: var(--color-fg-muted); }
+  .fa .t-block select { font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--color-border-line); background: #0d141d; color: var(--color-fg); }
+  .fa tr.t-hit td { background: rgba(245,165,36,.08); }
+  .fa .t-pair { grid-template-columns: 140px 1fr auto; }
+  .fa .st-group { display: grid; gap: 14px; }
+  .fa .st-gtitle { font-size: 13px; letter-spacing: .14em; color: var(--amber); font-family: var(--mono); font-weight: 700; margin: 6px 0 0; }
+  .fa .st-pending { border: 1px dashed var(--color-border-line); border-radius: 8px; padding: 10px 12px; color: var(--color-fg-muted); font-size: 14px; margin-top: 8px; }
+  .fa .st-kvs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 12px; }
+  .fa .st-kv .v { font-family: var(--mono); font-size: 20px; font-weight: 600; }
+  .fa .st-ghead { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; }
+  .fa .st-big { font-size: 28px; font-weight: 700; }
+  .fa .badge-s { font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 6px; border: 1px solid currentColor; }
+  .fa .st-gauge { margin-top: 8px; }
+  .fa .st-gtrack { position: relative; display: grid; grid-template-columns: 30fr 40fr 30fr; height: 12px; border-radius: 6px; overflow: visible; }
+  .fa .st-gz { display: block; height: 100%; } .fa .st-gz-lo { background: rgba(38,194,129,.35); border-radius: 6px 0 0 6px; } .fa .st-gz-mid { background: #1a2533; } .fa .st-gz-hi { background: rgba(255,77,79,.35); border-radius: 0 6px 6px 0; }
+  .fa .st-gdot { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--amber); border: 3px solid var(--color-panel); transition: left 1s cubic-bezier(.2,.7,.2,1); }
+  .fa .st-gscale { position: relative; height: 18px; font-size: 12px; color: var(--color-fg-muted); font-family: var(--mono); }
+  .fa .st-gscale span { position: absolute; transform: translateX(-50%); } .fa .st-gscale span:nth-child(1) { left: 0; transform: none; } .fa .st-gscale span:nth-child(2) { left: 30%; } .fa .st-gscale span:nth-child(3) { left: 70%; } .fa .st-gscale span:nth-child(4) { right: 0; transform: none; }
+  .fa .st-ladder { display: grid; gap: 6px; margin-top: 10px; }
+  .fa .st-rung { display: grid; grid-template-columns: 12px 1fr auto 62px; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 8px; background: #0d141d; border-left: 3px solid var(--c); font-size: 14px; }
+  .fa .st-rung.is-now { background: rgba(245,165,36,.12); font-weight: 700; }
+  .fa .st-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  .fa .st-rv { font-weight: 600; } .fa .st-rd { text-align: right; font-size: 13px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .fa .all-fab { animation: fa-fab 2.6s ease-in-out infinite; }
+    @keyframes fa-fab { 0%, 100% { box-shadow: 0 8px 24px rgba(0,0,0,.45), 0 0 0 0 rgba(245,165,36,.55); transform: translateY(0); } 50% { box-shadow: 0 8px 24px rgba(0,0,0,.45), 0 0 0 12px rgba(245,165,36,0); transform: translateY(-3px); } }
+    .fa .tape-track.run { animation: fa-tape 60s linear infinite; }
+    .fa .tape:hover .tape-track.run { animation-play-state: paused; }
+    @keyframes fa-tape { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+    .fa .dot { animation: fa-pulse 2s ease-in-out infinite; }
+    @keyframes fa-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+    .fa .wrap > section { animation: fa-rise .6s cubic-bezier(.2,.7,.2,1) both; }
+    .fa .wrap > section:nth-child(2) { animation-delay: .06s; } .fa .wrap > section:nth-child(3) { animation-delay: .12s; }
+    .fa .wrap > section:nth-child(4) { animation-delay: .18s; } .fa .wrap > section:nth-child(5) { animation-delay: .24s; }
+    .fa .wrap > section:nth-child(n+6) { animation-delay: .3s; }
+    @keyframes fa-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    .fa .all-panel.is-open .st-rung { animation: fa-slide .5s cubic-bezier(.2,.7,.2,1) both; }
+    @keyframes fa-slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+  }
+</style>
+
+<div class="fa" data-read lang="zh-TW">
+  <div class="topbar">
+    <div class="brand">FORECAST ARENA · <b>台股全球監控</b></div>
+    <div class="asof"><span class="dot"></span>資料至 <span class="num" data-draw="asof" data-source="open_summary" data-field="as_of" data-row="0">—</span> 收盤 · 下一個開盤日 <span class="num" data-draw="opendate" data-source="open_summary" data-field="open_date" data-row="0">—</span></div>
+  </div>
+  <div class="tape" id="tape" data-draw="tape" data-source="market" aria-label="全球市場行情"></div>
+
+  <div class="wrap">
+    <section class="card" id="pick">
+      <h2>選一檔股票</h2>
+      <p class="sub">輸入代號或名稱，上市、上櫃都可以，按 ☆ 加入我的最愛，點一下就切換</p>
+      <form class="search" id="lookup-form" style="margin-top: 14px">
+        <input id="lookup-input" list="lookup-list" placeholder="例如 2330 或 台積電" aria-label="股票代號或名稱" autocomplete="off">
+        <datalist id="lookup-list" data-draw="fc_list" data-source="forecast"></datalist>
+        <button class="btn" type="submit">查詢</button>
+      </form>
+      <div class="chips" data-draw="fav_chips" data-source="favorites"></div>
+      <p class="note" id="fav-unsaved" hidden>我的最愛沒有存成功，請再按一次</p>
+    </section>
+
+    <section id="hero" class="hero" data-draw="hero" data-source="forecast open_pred daily_stats touch hold"></section>
+
+    <section>
+      <ol class="flow">
+        <li><a href="#s1"><span class="n">1</span>明天的價格</a></li>
+        <li><a href="#s2"><span class="n">2</span>未來 21 個交易日</a></li>
+        <li><a href="#s3"><span class="n">3</span>買點與持有建議</a></li>
+        <li><a href="#s4"><span class="n">4</span>價格變動來源</a></li>
+        <li><a href="#tools"><span class="n">5</span>投資決策工具</a></li>
+        <li><a href="#watch"><span class="n">★</span>我的最愛</a></li>
+        <li><a href="#verify"><span class="n">6</span>開盤驗證</a></li>
+      </ol>
+    </section>
+
+    <section class="card" id="s1">
+      <div class="step"><span class="n">1</span><h2>明天的價格：<span data-draw="s1_title">—</span></h2></div>
+      <div class="kv" data-draw="s1_kv" data-source="open_pred touch"></div>
+      <h3>歷史命中率</h3>
+      <div class="tw"><table>
+        <thead><tr><th>價格</th><th>意思</th><th>實際命中率</th><th>最差年份</th><th>結論</th></tr></thead>
+        <tbody data-draw="conf_body" data-source="touch_summary"></tbody>
+      </table></div>
+      <h3>開盤預測誤差</h3>
+      <div class="tw"><table>
+        <thead><tr><th>方法</th><th>平均誤差</th><th>誤差 ≤ 0.5%</th><th>誤差 ≤ 1%</th></tr></thead>
+        <tbody data-draw="op_acc" data-source="open_summary"></tbody>
+      </table></div>
+    </section>
+
+    <section class="card" id="s2">
+      <div class="step"><span class="n">2</span><h2>未來 21 個交易日：<span data-draw="dp_title">—</span></h2></div>
+      <p class="sub">每天收盤後重新計算，灰色帶是 80% 會落在的範圍，越往後越寬</p>
+      <div class="kpis" style="margin-top: 14px" data-draw="dp_kpis" data-source="daily_path daily_stats"></div>
+      <div class="dp-legend">
+        <span><span class="dp-key" style="background: var(--cds-chart-muted); opacity: .7"></span>80% 範圍</span>
+        <span><span class="dp-key" style="background: var(--amber); height: 2px"></span>中位數路徑</span>
+        <span><span class="dp-key" style="background: var(--color-fg); height: 2px"></span>實際收盤</span>
+      </div>
+      <div class="chart" data-draw="dp_chart" data-source="daily_path daily_hist touch"></div>
+      <details>
+        <summary>逐日明細</summary>
+        <div class="tw tw-tall"><table data-source="daily_path" data-row-key="ticker,h">
+          <thead><tr><th data-field="h">第幾天</th><th data-field="date">日期</th><th data-field="p10">P10</th><th data-field="p50">中位數</th><th data-field="p90">P90</th><th data-field="band80_pct">80% 範圍 ±</th><th data-field="p_in1">落在 ±1% 機率</th></tr></thead>
+          <tbody data-draw="dp_table"></tbody>
+        </table></div>
+      </details>
+    </section>
+
+    <section class="card" id="s3">
+      <div class="step"><span class="n">3</span><h2>買點與持有建議：<span data-draw="s3_title">—</span></h2></div>
+      <div data-draw="buy_card" data-source="hold touch daily_stats"></div>
+      <div class="tw" style="margin-top: 14px"><table>
+        <thead><tr><th>持有</th><th>建議天數</th><th>預估報酬（從建議買點）</th><th>獲利機率</th><th>目標價</th></tr></thead>
+        <tbody data-draw="hold_body" data-source="hold"></tbody>
+      </table></div>
+      <div data-draw="mo_card" data-source="daily_stats forecast"></div>
+    </section>
+
+    <section class="card" id="s4">
+      <div class="step"><span class="n">4</span><h2>價格變動來源：<span data-draw="at_title">—</span></h2></div>
+      <p class="sub">最近一年每日漲跌，有多少跟著台股大盤、全球股市、總經、產業一起動，剩下的是公司自己的消息</p>
+      <div class="chart" style="min-height: 130px; margin-top: 12px" data-draw="at_chart" data-source="attribution"></div>
+      <p class="note" data-draw="at_note" data-source="attribution">—</p>
+    </section>
+
+    <section class="card" id="tools">
+      <div class="step"><span class="n">5</span><h2>投資決策工具：<span data-draw="t_name" data-source="forecast favorites">—</span></h2></div>
+      <p class="sub">分成四組，一次看一組。每塊上方寫著它回答什麼問題，右邊的標籤說明現在能不能用</p>
+      <div class="t-tabs" role="tablist">
+        <button type="button" role="tab" class="t-tab is-on" data-tab="trust" aria-selected="true"><b>①</b> 預測可信嗎</button>
+        <button type="button" role="tab" class="t-tab" data-tab="risk" aria-selected="false"><b>②</b> 風險多大</button>
+        <button type="button" role="tab" class="t-tab" data-tab="port" aria-selected="false"><b>③</b> 我的組合</button>
+        <button type="button" role="tab" class="t-tab" data-tab="info" aria-selected="false"><b>④</b> 資訊與提醒</button>
+      </div>
+
+      <div class="t-pane" data-pane="trust">
+        <div class="t-block">
+          <div class="t-bh"><h3>1　推薦績效追蹤</h3><span class="t-st t-wait">累積中</span></div>
+          <p class="t-q">過去推薦的股票，後來真的有賺、有贏過大盤嗎？</p>
+          <p class="note" data-draw="t_perf_note" data-source="rec_perf">—</p>
+          <div class="tw"><table>
+            <thead><tr><th>推薦日</th><th>檔數</th><th>已過</th><th>平均報酬</th><th>扣成本後</th><th>勝率</th><th>贏過全體中位數</th></tr></thead>
+            <tbody data-draw="t_perf" data-source="rec_perf"></tbody>
+          </table></div>
+        </div>
+        <div class="t-block">
+          <div class="t-bh"><h3>2　上漲機率準不準</h3><span class="t-st t-ok">區辨力可用・校準累積中</span></div>
+          <p class="t-q">模型分得出好股票和壞股票嗎？說 55% 的時候，真的有 55% 會漲嗎？</p>
+          <div data-draw="t_spread" data-source="pup_spread"></div>
+          <h4 class="t-h4">校準（21 個交易日後對答案）</h4>
+          <div class="tw"><table>
+            <thead><tr><th>預測機率</th><th>筆數</th><th>平均預測</th><th>實際上漲比例</th></tr></thead>
+            <tbody data-draw="t_calib" data-source="calib"></tbody>
+          </table></div>
+        </div>
+        <div class="t-block">
+          <div class="t-bh"><h3>3　扣成本後報酬</h3><span class="t-st t-ok">可用</span></div>
+          <p class="t-q">手續費和證交稅扣完，這檔還值得做嗎？</p>
+          <div class="tw"><table>
+            <thead><tr><th>持有</th><th>預估報酬</th><th>扣成本後</th><th>結論</th></tr></thead>
+            <tbody data-draw="t_cost" data-source="net_returns hold"></tbody>
+          </table></div>
+          <p class="note">成本以買賣手續費各 0.1425%、賣出證交稅 0.3% 計，合計 0.585%，未計券商折扣</p>
+        </div>
+      </div>
+
+      <div class="t-pane" data-pane="risk" hidden>
+        <div class="t-block">
+          <div class="t-bh"><h3>4　停損與部位大小</h3><span class="t-st t-ok">可用</span></div>
+          <p class="t-q">停損設在哪？我的資金該買幾張？</p>
+          <div class="vf-form">
+            <label class="vf-field"><span class="lbl">總資金（元）</span><input type="number" id="t-cap" min="0" step="10000" placeholder="例如 1000000"></label>
+            <label class="vf-field"><span class="lbl">每筆最多虧（%）</span><input type="number" id="t-riskpct" min="0" max="10" step="0.5" value="1"></label>
+          </div>
+          <div data-draw="t_risk" data-source="risk_plan"></div>
+        </div>
+        <div class="t-block">
+          <div class="t-bh"><h3>5　最壞情況</h3><span class="t-st t-ok">可用</span></div>
+          <p class="t-q">如果看錯，可能會跌到哪裡？</p>
+          <div data-draw="t_worst" data-source="risk_plan"></div>
+        </div>
+        <div class="t-block">
+          <div class="t-bh"><h3>6　流動性</h3><span class="t-st t-need">需存入行情檔</span></div>
+          <p class="t-q">這檔買得進、賣得掉嗎？</p>
+          <div data-draw="t_liq" data-source="liquidity daily_stats"></div>
+        </div>
+      </div>
+
+      <div class="t-pane" data-pane="port" hidden>
+        <div class="t-block">
+          <div class="t-bh"><h3>7　持股損益</h3><span class="t-st t-ok">可用・只存在這台裝置</span></div>
+          <p class="t-q">我現在賺多少、賠多少？</p>
+          <p class="lede" data-draw="t_hold_total" data-source="holding_pnl"></p>
+          <div class="tw"><table>
+            <thead><tr><th>股票</th><th>張數</th><th>成本</th><th>現價</th><th>市值</th><th>未實現損益</th><th>占比</th><th></th></tr></thead>
+            <tbody data-draw="t_hold" data-source="holding_pnl"></tbody>
+          </table></div>
+          <div class="vf-form">
+            <span class="lbl">加入 <b data-draw="t_name" data-source="forecast favorites">—</b></span>
+            <label class="vf-field"><span class="lbl">張數</span><input type="number" id="t-hold-shares" min="0" step="1"></label>
+            <label class="vf-field"><span class="lbl">成本價</span><input type="number" id="t-hold-cost" min="0" step="any"></label>
+            <button class="btn btn-ghost" type="button" id="t-hold-add">加入持股</button>
+          </div>
+          <p class="note" data-draw="t_hold_msg" role="status"></p>
+        </div>
+        <div class="t-block">
+          <div class="t-bh"><h3>8　集中度與連動</h3><span class="t-st t-ok">可用</span></div>
+          <p class="t-q">我是不是把雞蛋都放在同一個籃子？</p>
+          <div data-draw="t_conc" data-source="holding_pnl holding_corr"></div>
+        </div>
+      </div>
+
+      <div class="t-pane" data-pane="info" hidden>
+        <div class="t-block">
+          <div class="t-bh"><h3>9　基本面</h3><span class="t-st t-need">待資料來源</span></div>
+          <p class="t-q">公司本身賺不賺錢、貴不貴？</p>
+          <p class="st-pending">EPS、營收年增、毛利率、本益比、殖利率要從公開資訊觀測站抓，等瀏覽器連上後補進來，會放在右下「個股分析」的 A1</p>
+        </div>
+        <div class="t-block">
+          <div class="t-bh"><h3>10　籌碼面</h3><span class="t-st t-need">待資料來源</span></div>
+          <p class="t-q">外資、投信、自營商和散戶在買還是賣？</p>
+          <p class="st-pending">三大法人買賣超與融資融券要從證交所與櫃買中心抓，等瀏覽器連上後補進來</p>
+        </div>
+        <div class="t-block">
+          <div class="t-bh"><h3>11　事件行事曆</h3><span class="t-st t-ok">手動輸入</span></div>
+          <p class="t-q">接下來有什麼日子會讓股價特別亂跳？</p>
+          <div class="tw"><table>
+            <thead><tr><th>日期</th><th>股票</th><th>事件</th><th>備註</th></tr></thead>
+            <tbody data-draw="t_events" data-source="events holdings favorites"></tbody>
+          </table></div>
+          <div class="vf-form">
+            <span class="lbl">加入 <b data-draw="t_name" data-source="forecast favorites">—</b></span>
+            <label class="vf-field"><span class="lbl">日期</span><input type="date" id="t-event-date" min="2026-01-01" max="2030-12-31"></label>
+            <label class="vf-field"><span class="lbl">事件</span><select id="t-event-type"><option>除權息</option><option>法說會</option><option>財報公布</option><option>月營收公布</option><option>股東會</option><option>其他</option></select></label>
+            <label class="vf-field vf-grow"><span class="lbl">備註</span><input type="text" id="t-event-note" maxlength="80"></label>
+            <button class="btn btn-ghost" type="button" id="t-event-add">加入事件</button>
+          </div>
+          <p class="note" data-draw="t_event_msg" role="status"></p>
+        </div>
+        <div class="t-block">
+          <div class="t-bh"><h3>12　到價提醒</h3><span class="t-st t-ok">可用・開頁時檢查</span></div>
+          <p class="t-q">價格到了我設定的位置沒有？</p>
+          <div class="tw"><table>
+            <thead><tr><th>股票</th><th>條件</th><th>提醒價</th><th>最新收盤</th><th>狀態</th><th></th></tr></thead>
+            <tbody data-draw="t_alerts" data-source="alerts daily_stats"></tbody>
+          </table></div>
+          <div class="vf-form">
+            <span class="lbl">加入 <b data-draw="t_name" data-source="forecast favorites">—</b></span>
+            <label class="vf-field"><span class="lbl">條件</span><select id="t-alert-dir"><option value="below">跌到</option><option value="above">漲到</option></select></label>
+            <label class="vf-field"><span class="lbl">價格</span><input type="number" id="t-alert-price" min="0" step="any"></label>
+            <button class="btn btn-ghost" type="button" id="t-alert-add">加入提醒</button>
+          </div>
+          <p class="note" data-draw="t_alert_msg" role="status"></p>
+          <p class="note">提醒只在打開這個頁面時檢查，不會主動推播</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="watch">
+      <h2>★ 我的最愛監控</h2>
+      <p class="sub">清單只存在這台裝置的瀏覽器，點一列切換到那檔股票</p>
+      <div class="tw" style="margin-top: 12px"><table>
+        <thead><tr><th>股票</th><th>昨收</th><th>明日最可能開盤</th><th>明日 90% 底價</th><th>建議買點</th><th>下月看法</th><th>上漲機率</th><th>長期預估報酬</th><th></th></tr></thead>
+        <tbody data-draw="watch_body" data-source="favorites open_pred daily_stats forecast touch hold"></tbody>
+      </table></div>
+    </section>
+
+    <section class="card" id="verify">
+      <div class="step"><span class="n">6</span><h2>開盤驗證：預測 vs 實際</h2></div>
+      <p class="sub">每個交易日收盤後，把當天實際的開盤、最高、最低、收盤存進來，就能看到預測差多少、錯在哪裡，以及模型該怎麼調</p>
+      <h3>收盤後三步驟</h3>
+      <ol class="amend vf-steps">
+        <li>在資料更新成下一天之前，按「鎖定預測」把這天的開盤預測存下來，之後就不會被蓋掉</li>
+        <li>到證交所「每日收盤行情（全部）」與櫃買中心「上櫃股票每日收盤行情」下載 CSV 或 JSON，選檔案或直接貼上內容</li>
+        <li>按「儲存實際行情」，下面的誤差、圖表與改善建議會自動更新</li>
+      </ol>
+      <p class="lede" data-draw="vf_lockinfo" data-source="openlog open_pred">—</p>
+      <div class="vf-form">
+        <label class="vf-field"><span class="lbl">交易日</span><input type="date" id="vf-date" min="2026-01-01" max="2030-12-31"></label>
+        <button class="btn btn-ghost" type="button" id="vf-lock">鎖定預測</button>
+      </div>
+      <div class="vf-form">
+        <label class="vf-field vf-grow"><span class="lbl">行情檔（上市、上櫃可以一起選）</span><input type="file" id="vf-file" accept=".csv,.json,.txt" multiple></label>
+      </div>
+      <label class="vf-field vf-block"><span class="lbl">或貼上行情內容</span><textarea id="vf-paste" rows="3" placeholder="證券代號,證券名稱,成交股數,成交筆數,成交金額,開盤價,最高價,最低價,收盤價,…"></textarea></label>
+      <div class="vf-form"><button class="btn" type="button" id="vf-save">儲存實際行情</button></div>
+      <details>
+        <summary>只想記一檔：手動輸入</summary>
+        <div class="vf-form">
+          <span class="lbl">股票 <b data-draw="vf_one_name" data-source="forecast favorites">—</b></span>
+          <label class="vf-field"><span class="lbl">實際開盤</span><input type="number" step="any" min="0" id="vf-one-open"></label>
+          <label class="vf-field"><span class="lbl">收盤（可空白）</span><input type="number" step="any" min="0" id="vf-one-close"></label>
+          <button class="btn btn-ghost" type="button" id="vf-one-save">儲存這檔</button>
+        </div>
+      </details>
+      <p class="note" data-draw="vf_status" role="status">—</p>
+
+      <h3>最近一個比對日：<span data-draw="vf_day" data-source="open_eval_daily">—</span></h3>
+      <div class="kpis" data-draw="vf_kpis" data-source="open_eval_daily"></div>
+      <h3>每日平均開盤誤差</h3>
+      <div class="dp-legend">
+        <span><span class="dp-key" style="background: var(--amber); height: 3px"></span>本系統</span>
+        <span><span class="dp-key" style="background: var(--color-fg-muted); height: 3px"></span>直接猜開盤 = 昨收</span>
+      </div>
+      <div class="chart" style="min-height: 240px" data-draw="vf_chart" data-source="open_eval_daily"></div>
+      <details>
+        <summary>逐日明細</summary>
+        <div class="tw tw-tall"><table>
+          <thead><tr><th>日期</th><th>檔數</th><th>本系統誤差</th><th>猜昨收誤差</th><th>偏差</th><th>方向猜對</th><th>誤差 ≤ 0.5%</th><th>90% 底價命中</th><th>建議買點買到</th></tr></thead>
+          <tbody data-draw="vf_days" data-source="open_eval_daily"></tbody>
+        </table></div>
+      </details>
+      <h3>選的股票與我的最愛</h3>
+      <div class="tw"><table>
+        <thead><tr><th>股票</th><th>昨收</th><th>預測開盤</th><th>實際開盤</th><th>誤差</th><th>猜昨收誤差</th><th>實際收盤</th><th>90% 底價</th></tr></thead>
+        <tbody data-draw="vf_mine" data-source="open_eval favorites"></tbody>
+      </table></div>
+      <h3>誤差最大的 10 檔</h3>
+      <div class="tw"><table>
+        <thead><tr><th>股票</th><th>昨收</th><th>預測開盤</th><th>實際開盤</th><th>誤差</th><th>猜昨收誤差</th><th>實際收盤</th><th>90% 底價</th></tr></thead>
+        <tbody data-draw="vf_miss" data-source="open_eval"></tbody>
+      </table></div>
+      <h3>怎麼改善預測模型</h3>
+      <ol class="vf-tips" data-draw="vf_tips" data-source="open_fix open_summary"></ol>
+    </section>
+
+    <section class="card" id="rec">
+      <h2>推薦個股：偏多、上漲機率超過 50%</h2>
+      <p class="sub">每個交易日收盤後更新，推薦次數是這檔股票累計被列入推薦的天數，點一列看完整預測</p>
+      <p class="lede" data-draw="rec_status" data-source="daily_stats rec_history">—</p>
+      <div class="tw tw-tall" style="margin-top: 12px"><table>
+        <thead><tr><th>股票</th><th>推薦次數</th><th>下月上漲機率</th><th>昨收</th><th>建議買點</th><th>長期持有</th><th>長期預估報酬</th><th>明日 90% 底價</th><th>最愛</th></tr></thead>
+        <tbody data-draw="rec_body" data-source="daily_stats rec_history hold touch forecast"></tbody>
+      </table></div>
+    </section>
+
+    
+
+    <p class="note" style="text-align: center">本頁為統計預測，不是投資建議，請自行判斷風險</p>
+  </div>
+
+  <div class="fab-dock"><button class="all-fab" id="all-fab" type="button" aria-controls="all-panel" aria-expanded="false"><span aria-hidden="true">▦</span>個股分析</button></div>
+  <div class="panel-dock">
+  <div class="all-backdrop" id="all-backdrop"></div>
+  <aside class="all-panel" id="all-panel" aria-label="個股基本面與技術分析" aria-hidden="true">
+    <div class="all-head">
+      <div>
+        <h2 data-draw="st_title" data-source="forecast favorites">—</h2>
+        <p class="sub">分成基本面與技術面兩大塊；技術面再分趨勢、動能、波動、價位四個角度，彼此不重疊、合起來完整</p>
+      </div>
+      <button class="btn btn-ghost" id="all-close" type="button" aria-label="關閉">✕</button>
+    </div>
+
+    <p class="st-gtitle">A ・ 基本面</p>
+    <section class="all-sec" id="st-a1">
+      <h3><span class="all-k">A1</span>財務數字</h3>
+      <p class="sub">EPS、營收、毛利率、本益比、殖利率</p>
+      <p class="st-pending">財報資料還沒接上，等瀏覽器連上後會從公開資訊觀測站抓進來</p>
+    </section>
+    <section class="all-sec" id="st-a2">
+      <h3><span class="all-k">A2</span>價格驅動因子</h3>
+      <p class="sub">最近一年每日漲跌，各來源占多少</p>
+      <div data-draw="st_drv" data-source="attribution"></div>
+    </section>
+
+    <p class="st-gtitle">B ・ 技術面</p>
+    <section class="all-sec" id="st-b1">
+      <h3><span class="all-k">B1</span>趨勢：收盤與均線</h3>
+      <div class="dp-legend">
+        <span><span class="dp-key" style="background: #e6edf3; height: 3px"></span>收盤</span>
+        <span><span class="dp-key" style="background: #f5a524; height: 3px"></span>5 日均線</span>
+        <span><span class="dp-key" style="background: #6aa9ff; height: 3px"></span>10 日均線</span>
+      </div>
+      <div class="chart" data-draw="st_trend" data-source="daily_hist"></div>
+      <div class="st-kvs" data-draw="st_trend_kv" data-source="tech_ind"></div>
+    </section>
+    <section class="all-sec" id="st-b2">
+      <h3><span class="all-k">B2</span>動能：RSI 與漲跌幅</h3>
+      <p class="sub">RSI 70 以上偏過熱、30 以下偏超賣</p>
+      <div data-draw="st_mom" data-source="tech_ind"></div>
+    </section>
+    <section class="all-sec" id="st-b3">
+      <h3><span class="all-k">B3</span>波動：布林通道</h3>
+      <p class="sub">20 日均線上下各兩個標準差，黃線是現價</p>
+      <div class="chart" data-draw="st_vol" data-source="tech_ind"></div>
+    </section>
+    <section class="all-sec" id="st-b4">
+      <h3><span class="all-k">B4</span>價位：支撐與壓力</h3>
+      <p class="sub">由高到低排列，右邊是離現價多遠</p>
+      <div data-draw="st_level" data-source="tech_ind touch"></div>
+    </section>
+  </aside>
+  </div>
+</div>
+
+<script src="fa-app.js"></script>
+<script src="fa-verify.js"></script>
+<script src="fa-all.js"></script>
+<script src="fa-tools.js"></script>
+
+</div>
+</body>
+</html>

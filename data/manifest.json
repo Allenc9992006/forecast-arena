@@ -1,0 +1,76 @@
+{
+ "generated_at": "2026-12-06T02:07:44.060Z",
+ "datasets": {
+  "attribution": {
+   "kind": "file",
+   "file": "data/attribution.json"
+  },
+  "daily_hist": {
+   "kind": "file",
+   "file": "data/daily_hist.json"
+  },
+  "daily_path": {
+   "kind": "file",
+   "file": "data/daily_path.json"
+  },
+  "daily_stats": {
+   "kind": "file",
+   "file": "data/daily_stats.json"
+  },
+  "forecast": {
+   "kind": "file",
+   "file": "data/forecast.json"
+  },
+  "hold": {
+   "kind": "file",
+   "file": "data/hold.json"
+  },
+  "market": {
+   "kind": "file",
+   "file": "data/market.json"
+  },
+  "open_pred": {
+   "kind": "file",
+   "file": "data/open_pred.json"
+  },
+  "open_summary": {
+   "kind": "file",
+   "file": "data/open_summary.json"
+  },
+  "touch": {
+   "kind": "file",
+   "file": "data/touch.json"
+  },
+  "touch_summary": {
+   "kind": "file",
+   "file": "data/touch_summary.json"
+  },
+  "rec_history": {
+   "kind": "store",
+   "path": "data/recs/days",
+   "seed": "data/seed-rec_history.json"
+  },
+  "openlog": {
+   "kind": "store",
+   "path": "data/openlog/days",
+   "seed": "data/seed-openlog.json"
+  },
+  "events": {
+   "kind": "store",
+   "path": "data/events/list",
+   "seed": "data/seed-events.json"
+  },
+  "favorites": {
+   "kind": "store",
+   "path": "data/users/me/watch/list"
+  },
+  "holdings": {
+   "kind": "store",
+   "path": "data/users/me/holdings/list"
+  },
+  "alerts": {
+   "kind": "store",
+   "path": "data/users/me/alerts/list"
+  }
+ }
+}
