@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: update-financials
@@ -41,3 +42,27 @@ jobs:
           git add data/financials.json
           git commit -m "Update financial data snapshot"
           git push
+
+      - name: Open monitoring issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DAY="$(date -u +%F)"
+          TITLE="[Monitoring] Update financial data failed ($DAY)"
+          if gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq 'length' | grep -qv '^0$'; then
+            echo "Monitoring issue already open for $DAY."
+            exit 0
+          fi
+          gh issue create \
+            --title "$TITLE" \
+            --body "$(cat <<EOF
+          Scheduled financial workflow **Update financial data** failed.
+
+          - Workflow: ${{ github.workflow }}
+          - Event: ${{ github.event_name }}
+          - Run URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          - Commit: ${{ github.sha }}
+          - UTC Time: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+          EOF
+          )"

@@ -31,19 +31,20 @@ URLS = {
 
 def fetch(url: str) -> list[dict]:
     last = None
-    for attempt in range(3):
+    for attempt in range(4):
         try:
             req = Request(url, headers={"User-Agent": "ForecastArena-validator/1.0"})
             with urlopen(req, timeout=60) as response:
-                value = json.load(response)
+                raw = response.read()
+            value = json.loads(raw.decode("utf-8"))
             if not isinstance(value, list):
                 raise ValueError("expected JSON array")
             return value
         except Exception as exc:  # pragma: no cover
             last = exc
-            if attempt < 2:
-                time.sleep(2 ** attempt)
-    raise RuntimeError(f"unable to fetch {url}: {last}")
+            if attempt < 3:
+                time.sleep(2 ** (attempt + 1))
+    raise RuntimeError(f"unable to fetch {url} after 4 attempts: {last}")
 
 
 def num(value) -> float | None:
@@ -70,7 +71,7 @@ def load_json(path: Path, default):
         return default
 
 
-def quote_rows() -> tuple[str, dict[str, dict]]:
+def quote_rows() -> tuple[str, dict[str, dict], dict[str, int]]:
     merged: dict[str, dict] = {}
     dates = []
     for market, url in URLS.items():
@@ -94,7 +95,11 @@ def quote_rows() -> tuple[str, dict[str, dict]]:
     if not dates:
         raise RuntimeError("official quote endpoints returned no dated opening prices")
     latest = max(dates)
-    return latest, {k: v for k, v in merged.items() if v["date"] == latest}
+    latest_rows = {k: v for k, v in merged.items() if v["date"] == latest}
+    counts = {m: sum(1 for v in latest_rows.values() if v["market"] == m) for m in URLS}
+    if any(count == 0 for count in counts.values()):
+        raise RuntimeError(f"incomplete official quote coverage on {latest}: {counts}")
+    return latest, latest_rows, counts
 
 
 def ticker_code(ticker: str) -> str:
@@ -115,7 +120,9 @@ def main() -> None:
     if not 0 < tolerance < 1:
         raise ValueError("hit_tolerance must be between 0 and 1")
 
-    latest_date, quotes = quote_rows()
+    latest_date, quotes, market_counts = quote_rows()
+    prediction_open_dates = sorted({str(p.get("open_date") or "") for p in predictions if p.get("open_date")})
+    pred_codes = {ticker_code(p.get("ticker", "")) for p in predictions if p.get("ticker")}
     rows = []
     for p in predictions:
         target = str(p.get("open_date") or "")
@@ -189,6 +196,14 @@ def main() -> None:
             "target_hit_rate": 0.80, "minimum_observations": 100,
             "passed": bool(summary(recent)["hit_rate"] is not None and summary(recent)["hit_rate"] >= 0.80 and len(recent) >= 100),
             "note": "Passing this diagnostic gate does not constitute an investment recommendation.",
+        },
+        "pipeline_health": {
+            "status": "matched" if rows else "awaiting_matching_market_date",
+            "prediction_open_dates": prediction_open_dates,
+            "latest_market_date": latest_date,
+            "configured_codes_found": sorted(c for c in favorite_codes if c in pred_codes),
+            "configured_codes_missing": sorted(c for c in favorite_codes if c not in pred_codes),
+            "quote_counts_by_market": market_counts,
         },
         "sources": list(URLS.values()),
     }
