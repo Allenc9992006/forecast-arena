@@ -1,0 +1,9 @@
+{
+  "favorite_codes": [],
+  "window_days": 60,
+  "hit_tolerance": 0.01,
+  "publication_target_hit_rate": 0.8,
+  "minimum_observations": 100,
+  "timezone": "Asia/Taipei",
+  "note": "favorite_codes will be filled after the owner provides the daily-report stock list. Empty means validate all matching predictions but do not send a personalized report."
+}

@@ -86,9 +86,22 @@
       kv('最新季度 EPS', mark(el('div', 'v num', n1(r.eps)), 'financials', 'eps', W_(t)), r.eps_period ? `資料期 ${r.eps_period}` : ''),
       kv('月營收年增', mark(el('div', 'v num ' + ((r.revenue_yoy_pct || 0) >= 0 ? 'up' : 'dn'), pct(r.revenue_yoy_pct)), 'financials', 'revenue_yoy_pct', W_(t)), r.revenue_month ? `資料月 ${r.revenue_month}` : ''),
       kv('最新季度毛利率', mark(el('div', 'v num', pctPlain((r.gross_margin || 0) * 100)), 'financials', 'gross_margin', W_(t)), r.gross_margin_period ? `資料期 ${r.gross_margin_period}` : ''),
+      kv('營業利益率', mark(el('div', 'v num', pctPlain((r.operating_margin || 0) * 100)), 'financials', 'operating_margin', W_(t)), r.gross_margin_period ? `同一季別 ${r.gross_margin_period}` : ''),
+      kv('稅後淨利率', mark(el('div', 'v num', pctPlain((r.net_margin || 0) * 100)), 'financials', 'net_margin', W_(t)), r.gross_margin_period ? `同一季別 ${r.gross_margin_period}` : ''),
+      kv('季度 ROE', mark(el('div', 'v num', pctPlain((r.roe_quarterly || 0) * 100)), 'financials', 'roe_quarterly', W_(t)), r.balance_period ? `單季簡化值 ${r.balance_period}` : ''),
+      kv('負債比', mark(el('div', 'v num', pctPlain((r.debt_ratio || 0) * 100)), 'financials', 'debt_ratio', W_(t)), r.balance_period ? `資產負債表 ${r.balance_period}` : ''),
+      kv('流動比', mark(el('div', 'v num', r.current_ratio == null ? '—' : d3.format('.2f')(r.current_ratio) + 'x'), 'financials', 'current_ratio', W_(t)), r.balance_period ? `資產負債表 ${r.balance_period}` : ''),
       kv('本益比', mark(el('div', 'v num', n1(r.pe)), 'financials', 'pe', W_(t)), '依最新交易日資料'),
       kv('現金殖利率', mark(el('div', 'v num', pctPlain(r.dividend_yield_pct)), 'financials', 'dividend_yield_pct', W_(t)), '依最新交易日資料'),
     );
+    const bars = el('div', 'st-fin-bars');
+    [['毛利率', 'gross_margin', r.gross_margin, C.amber], ['營業利益率', 'operating_margin', r.operating_margin, C.blue], ['稅後淨利率', 'net_margin', r.net_margin, C.teal], ['負債比', 'debt_ratio', r.debt_ratio, C.violet]].forEach(([label, field, value, color]) => {
+      const row = el('div', 'st-fin-bar'), track = el('div', 'st-fin-track'), fill = el('div', 'st-fin-fill');
+      fill.style.background = color; fill.style.width = `${Math.max(0, Math.min(100, (+value || 0) * 100))}%`;
+      row.append(el('span', 'lbl', label), track, mark(el('span', 'num', pctPlain((value || 0) * 100)), 'financials', field, W_(t)));
+      track.append(fill); bars.append(row);
+    });
+    box.append(bars);
   });
   dash.draw('st_fin_note', (box) => {
     box.replaceChildren();

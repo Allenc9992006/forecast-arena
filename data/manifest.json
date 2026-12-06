@@ -25,6 +25,14 @@
    "kind": "file",
    "file": "data/financials.json"
   },
+  "validation_report": {
+   "kind": "file",
+   "file": "data/validation/latest_report.json"
+  },
+  "calibration_candidates": {
+   "kind": "file",
+   "file": "data/validation/calibration_candidates.json"
+  },
   "hold": {
    "kind": "file",
    "file": "data/hold.json"

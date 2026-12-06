@@ -25,6 +25,7 @@ ENDPOINTS = {
     "income_fh": f"{BASE}/opendata/t187ap06_L_fh",
     "income_ins": f"{BASE}/opendata/t187ap06_L_ins",
     "income_mim": f"{BASE}/opendata/t187ap06_L_mim",
+    "balance_ci": f"{BASE}/opendata/t187ap07_L_ci",
 }
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "financials.json"
@@ -98,6 +99,7 @@ def main() -> None:
         for code, row in latest_by_code(rows, period).items():
             if code not in income or period(row) > period(income[code]):
                 income[code] = row
+    balance = latest_by_code(raw["balance_ci"], period)
 
     rows: list[dict] = []
     for code in sorted(wanted):
@@ -105,9 +107,22 @@ def main() -> None:
         e = eps.get(code, {})
         r = revenue.get(code, {})
         i = income.get(code, {})
+        b = balance.get(code, {})
         revenue_value = number(text(i, "營業收入"))
         gross_profit = number(text(i, "營業毛利（毛損）淨額", "營業毛利（毛損）"))
+        operating_profit = number(text(i, "營業利益（損失）"))
+        net_profit = number(text(i, "本期淨利（淨損）"))
+        assets = number(text(b, "資產總計", "資產總額"))
+        liabilities = number(text(b, "負債總計", "負債總額"))
+        equity = number(text(b, "權益總計", "權益總額"))
+        current_assets = number(text(b, "流動資產"))
+        current_liabilities = number(text(b, "流動負債"))
         gross_margin = gross_profit / revenue_value if revenue_value not in {None, 0} and gross_profit is not None else None
+        operating_margin = operating_profit / revenue_value if revenue_value not in {None, 0} and operating_profit is not None else None
+        net_margin = net_profit / revenue_value if revenue_value not in {None, 0} and net_profit is not None else None
+        debt_ratio = liabilities / assets if assets not in {None, 0} and liabilities is not None else None
+        current_ratio = current_assets / current_liabilities if current_liabilities not in {None, 0} and current_assets is not None else None
+        roe_quarterly = net_profit / equity if equity not in {None, 0} and net_profit is not None else None
         revenue_yoy = number(text(r, "營業收入-去年同月增減(%)"))
         rows.append({
             "code": code,
@@ -119,6 +134,12 @@ def main() -> None:
             "revenue_yoy_pct": revenue_yoy,
             "gross_margin": gross_margin,
             "gross_margin_period": f"{text(i, '年度') or ''} Q{text(i, '季別') or ''}".strip(),
+            "operating_margin": operating_margin,
+            "net_margin": net_margin,
+            "debt_ratio": debt_ratio,
+            "current_ratio": current_ratio,
+            "roe_quarterly": roe_quarterly,
+            "balance_period": f"{text(b, '年度') or ''} Q{text(b, '季別') or ''}".strip(),
             "pe": number(text(v, "PEratio")),
             "dividend_yield_pct": number(text(v, "DividendYield")),
             "valuation_date": text(v, "Date"),

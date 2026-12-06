@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-12-06T05:41:19.234964+00:00",
+  "validated_market_date": "2026-12-04",
+  "new_observations": 0,
+  "scope": "all matching predictions",
+  "favorite_codes_configured": [],
+  "definition": "absolute prediction error <= 1.00%",
+  "rolling": {
+    "observations": 0,
+    "days": 0,
+    "hit_rate": null,
+    "mae": null,
+    "bias": null
+  },
+  "latest_day": {
+    "observations": 0,
+    "days": 0,
+    "hit_rate": null,
+    "mae": null,
+    "bias": null
+  },
+  "publication_gate": {
+    "target_hit_rate": 0.8,
+    "minimum_observations": 100,
+    "passed": false,
+    "note": "Passing this diagnostic gate does not constitute an investment recommendation."
+  },
+  "sources": [
+    "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
+    "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
+  ]
+}
