@@ -1,9 +1,14 @@
 {
-  "generated_at": "2026-12-06T05:41:19.234964+00:00",
+  "generated_at": "2026-12-06T06:00:24.577114+00:00",
   "validated_market_date": "2026-12-04",
   "new_observations": 0,
-  "scope": "all matching predictions",
-  "favorite_codes_configured": [],
+  "scope": "configured favorite_codes",
+  "favorite_codes_configured": [
+    "2330",
+    "2449",
+    "3324",
+    "7835"
+  ],
   "definition": "absolute prediction error <= 1.00%",
   "rolling": {
     "observations": 0,
