@@ -25,6 +25,7 @@
 | `fa-shim.js` | 網站版執行環境：讀取 data/、把各區塊畫出來、把個人資料存在瀏覽器 |
 | `fa-app.js` `fa-verify.js` `fa-all.js` `fa-tools.js` | 與儀表板相同的頁面程式 |
 | `data/*.json` | 預測、價格、統計等資料（下載當下的快照） |
+| `data/financials.json` | 由 GitHub Actions 每日抓取的上市公司 EPS、月營收、毛利率、本益比與殖利率快照 |
 | `data/seed-*.json` | 推薦紀錄、開盤驗證紀錄、事件清單的歷史 |
 | `.nojekyll` | 讓 GitHub Pages 原樣提供檔案 |
 
@@ -40,3 +41,7 @@
 - 網站公開後，`data/` 裡的所有資料任何人都能下載。
 - 頁面上的預測與建議僅供研究參考，**不構成投資建議**；請保留頁面底部的免責聲明。公開提供個股買賣建議可能涉及《證券投資信託及顧問法》對投資顧問業務的規範，對外推廣前建議先請法務確認。
 - 股價資料若來自第三方，公開散布前請確認其授權條款。
+
+## 財報資料自動更新
+
+`.github/workflows/update-financials.yml` 每天台灣時間 09:20 執行 `scripts/fetch_financials.py`，從臺灣證券交易所 OpenAPI 取得上市公司資料，更新 `data/financials.json` 並提交到 `main`。提交後會自動觸發 GitHub Pages 部署。A1 目前涵蓋上市公司；上櫃公司資料待接入櫃買中心 OpenAPI。

@@ -10,7 +10,7 @@
   const current = () => window.faTicker || favs()[0] || '2330.TW';
   const nameOf = (t) => { const f = (rows('forecast') || []).find((x) => x.ticker === t); return f ? `${f.code} ${f.name || ''}` : t; };
   const C = { up: '#ff4d4f', dn: '#26c281', flat: '#8b9bb0', amber: '#f5a524', blue: '#6aa9ff', violet: '#b98cff', teal: '#2fd1c5', navy: '#3d5a80', fg: '#e6edf3' };
-  const PANEL = ['st_title', 'st_drv', 'st_trend', 'st_trend_kv', 'st_mom', 'st_vol', 'st_level'];
+  const PANEL = ['st_title', 'st_fin', 'st_fin_note', 'st_drv', 'st_trend', 'st_trend_kv', 'st_mom', 'st_vol', 'st_level'];
 
   // ---------- open / close ----------
   const setOpen = (open) => {
@@ -66,6 +66,38 @@
   const empty = (box, msg) => { box.append(el('p', 'note', msg)); };
 
   dash.draw('st_title', (e) => { e.textContent = nameOf(current()); });
+
+  // ---------- A1 financial metrics ----------
+  const financial = (t) => {
+    const d = dash.data('financials');
+    if (d.status !== 'ok' || !d.data || !Array.isArray(d.data.rows)) return null;
+    return d.data.rows.find((x) => x.code === String(t).split('.')[0]) || null;
+  };
+  const n1 = (v) => v == null || !isFinite(+v) ? '—' : d3.format(',.1f')(+v);
+  const pct = (v) => v == null || !isFinite(+v) ? '—' : d3.format('+.1f')(+v) + '%';
+  const pctPlain = (v) => v == null || !isFinite(+v) ? '—' : d3.format('.1f')(+v) + '%';
+  dash.draw('st_fin', (box) => {
+    box.replaceChildren();
+    const d = dash.data('financials');
+    if (d.status === 'loading') return;
+    const t = current(), r = financial(t);
+    if (!r) { empty(box, '目前只有上市公司財報資料，這檔股票尚未提供快照'); return; }
+    box.append(
+      kv('最新季度 EPS', mark(el('div', 'v num', n1(r.eps)), 'financials', 'eps', W_(t)), r.eps_period ? `資料期 ${r.eps_period}` : ''),
+      kv('月營收年增', mark(el('div', 'v num ' + ((r.revenue_yoy_pct || 0) >= 0 ? 'up' : 'dn'), pct(r.revenue_yoy_pct)), 'financials', 'revenue_yoy_pct', W_(t)), r.revenue_month ? `資料月 ${r.revenue_month}` : ''),
+      kv('最新季度毛利率', mark(el('div', 'v num', pctPlain((r.gross_margin || 0) * 100)), 'financials', 'gross_margin', W_(t)), r.gross_margin_period ? `資料期 ${r.gross_margin_period}` : ''),
+      kv('本益比', mark(el('div', 'v num', n1(r.pe)), 'financials', 'pe', W_(t)), '依最新交易日資料'),
+      kv('現金殖利率', mark(el('div', 'v num', pctPlain(r.dividend_yield_pct)), 'financials', 'dividend_yield_pct', W_(t)), '依最新交易日資料'),
+    );
+  });
+  dash.draw('st_fin_note', (box) => {
+    box.replaceChildren();
+    const d = dash.data('financials');
+    if (d.status === 'error') { box.textContent = '財報快照載入失敗，請稍後再試'; return; }
+    if (d.status !== 'ok') return;
+    const r = financial(current());
+    box.textContent = r ? `來源：${r.source}；由 GitHub Actions 每日更新` : '來源：目前僅更新上市公司資料；上櫃資料待加入櫃買中心端點';
+  });
 
   // ---------- A2 drivers ----------
   const PARTS = [['share_market', '台股大盤', C.amber], ['share_global', '全球股市', C.blue], ['share_macro', '總經', C.violet], ['share_industry', '產業', C.teal], ['share_specific', '公司自身', C.navy]];

@@ -5,7 +5,7 @@
   const enc = encodeURIComponent;
   const num = (v) => (v === '' || v == null ? NaN : +v);
   const motionOK = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
-  const ALL = ['hero', 'fav_chips', 's1_title', 's1_kv', 's3_title', 'buy_card', 'hold_body', 'mo_card', 'dp_title', 'dp_kpis', 'dp_chart', 'dp_table', 'at_title', 'at_chart', 'at_note', 'watch_body', 'rec_body', 'vf_one_name', 'vf_mine', 't_name', 't_cost', 't_risk', 't_worst', 't_liq', 't_events', 'st_title', 'st_drv', 'st_trend', 'st_trend_kv', 'st_mom', 'st_vol', 'st_level'];
+  const ALL = ['hero', 'fav_chips', 's1_title', 's1_kv', 's3_title', 'buy_card', 'hold_body', 'mo_card', 'dp_title', 'dp_kpis', 'dp_chart', 'dp_table', 'at_title', 'at_chart', 'at_note', 'watch_body', 'rec_body', 'vf_one_name', 'vf_mine', 't_name', 't_cost', 't_risk', 't_worst', 't_liq', 't_events', 'st_title', 'st_fin', 'st_fin_note', 'st_drv', 'st_trend', 'st_trend_kv', 'st_mom', 'st_vol', 'st_level'];
   const TIER = { short: '短期', mid: '中期', long: '長期' };
 
   const rows = (id) => { const d = dash.data(id); return d.status === 'ok' ? d.data : null; };

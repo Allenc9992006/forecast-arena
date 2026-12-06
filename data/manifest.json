@@ -21,6 +21,10 @@
    "kind": "file",
    "file": "data/forecast.json"
   },
+  "financials": {
+   "kind": "file",
+   "file": "data/financials.json"
+  },
   "hold": {
    "kind": "file",
    "file": "data/hold.json"

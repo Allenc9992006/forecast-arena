@@ -1,0 +1,43 @@
+name: Update financial data
+
+on:
+  schedule:
+    # 09:20 Asia/Taipei every day (01:20 UTC).
+    - cron: "20 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-financials
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Fetch official financial data
+        run: python scripts/fetch_financials.py
+
+      - name: Commit updated snapshot when changed
+        run: |
+          if git diff --quiet -- data/financials.json; then
+            echo "Financial data is unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/financials.json
+          git commit -m "Update financial data snapshot"
+          git push
