@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-06T06:00:24.577114+00:00",
+  "generated_at": "2026-12-06T06:15:54.941724+00:00",
   "validated_market_date": "2026-12-04",
   "new_observations": 0,
   "scope": "configured favorite_codes",
@@ -29,6 +29,24 @@
     "minimum_observations": 100,
     "passed": false,
     "note": "Passing this diagnostic gate does not constitute an investment recommendation."
+  },
+  "pipeline_health": {
+    "status": "awaiting_matching_market_date",
+    "prediction_open_dates": [
+      "2026-12-07"
+    ],
+    "latest_market_date": "2026-12-04",
+    "configured_codes_found": [
+      "2330",
+      "2449",
+      "3324",
+      "7835"
+    ],
+    "configured_codes_missing": [],
+    "quote_counts_by_market": {
+      "TWSE": 1380,
+      "TPEX": 4908
+    }
   },
   "sources": [
     "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
