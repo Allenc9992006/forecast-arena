@@ -17,6 +17,8 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 PRED_PATH = ROOT / "data" / "open_pred.json"
+DAILY_PATH = ROOT / "data" / "daily_path.json"
+TOUCH_PATH = ROOT / "data" / "touch.json"
 CONFIG_PATH = ROOT / "data" / "validation_config.json"
 OUT_DIR = ROOT / "data" / "validation"
 HISTORY_PATH = OUT_DIR / "open_validation.json"
@@ -177,6 +179,8 @@ def market_for_ticker(ticker: str, row: dict) -> str:
 
 def main() -> None:
     predictions = load_json(PRED_PATH, [])
+    daily_paths = load_json(DAILY_PATH, [])
+    touches = load_json(TOUCH_PATH, [])
     config = load_json(CONFIG_PATH, {"favorite_codes": [], "window_days": 60, "hit_tolerance": 0.01})
     favorite_codes = {str(x).strip() for x in config.get("favorite_codes", []) if str(x).strip()}
     window_days = max(1, int(config.get("window_days", 60)))
@@ -187,6 +191,21 @@ def main() -> None:
     latest_date, quotes, market_counts = quote_rows()
     prediction_open_dates = sorted({str(p.get("open_date") or "") for p in predictions if p.get("open_date")})
     pred_codes = {ticker_code(p.get("ticker", "")) for p in predictions if p.get("ticker")}
+    dp_by_key = {
+        (str(x.get("ticker") or ""), str(x.get("date") or "")): x
+        for x in daily_paths
+        if isinstance(x, dict) and x.get("ticker") and x.get("date")
+    }
+    dp_day1_by_ticker = {
+        str(x.get("ticker") or ""): x
+        for x in daily_paths
+        if isinstance(x, dict) and x.get("ticker") and str(x.get("h")) == "1"
+    }
+    touch_by_key = {
+        (str(x.get("ticker") or ""), str(x.get("open_date") or "")): x
+        for x in touches
+        if isinstance(x, dict) and x.get("ticker") and x.get("open_date")
+    }
     target_preds = [
         p for p in predictions
         if p.get("open_date") and (not favorite_codes or ticker_code(p.get("ticker", "")) in favorite_codes)
@@ -221,12 +240,44 @@ def main() -> None:
             continue
         error = pred / actual - 1
         gap_pred, gap_actual = pred / last - 1, actual / last - 1
+        dp_row = dp_by_key.get((ticker, latest_date)) or dp_day1_by_ticker.get(ticker)
+        touch_row = touch_by_key.get((ticker, latest_date))
+        pred_close_p50 = num(dp_row.get("p50")) if dp_row else None
+        pred_close_p10 = num(dp_row.get("p10")) if dp_row else None
+        pred_close_p90 = num(dp_row.get("p90")) if dp_row else None
+        floor_price = num(touch_row.get("floor_price")) if touch_row else None
+        actual_close = q.get("close")
+        close_diff = (actual_close - pred_close_p50) if (actual_close is not None and pred_close_p50 is not None) else None
+        close_diff_pct = (actual_close / pred_close_p50 - 1) if (actual_close is not None and pred_close_p50 is not None) else None
+        close_abs_error = abs(close_diff_pct) if close_diff_pct is not None else None
+        close_hit_1pct = int(close_abs_error <= tolerance) if close_abs_error is not None else None
+        close_in_band80 = (
+            int(pred_close_p10 <= actual_close <= pred_close_p90)
+            if (actual_close is not None and pred_close_p10 is not None and pred_close_p90 is not None)
+            else None
+        )
+        floor_diff = (actual_close - floor_price) if (actual_close is not None and floor_price is not None) else None
+        floor_diff_pct = (actual_close / floor_price - 1) if (actual_close is not None and floor_price is not None) else None
+        floor_held = int(actual_close >= floor_price) if (actual_close is not None and floor_price is not None) else None
         rows.append({
             "date": latest_date, "ticker": ticker, "code": code,
             "pred_open": pred, "last_close": last, "actual_open": actual,
             "error": error, "abs_error": abs(error),
             "hit_1pct": int(abs(error) <= tolerance),
             "pred_gap": gap_pred, "actual_gap": gap_actual,
+            "pred_close_p50": pred_close_p50,
+            "pred_close_p10": pred_close_p10,
+            "pred_close_p90": pred_close_p90,
+            "floor_price": floor_price,
+            "actual_close": actual_close,
+            "close_diff": close_diff,
+            "close_diff_pct": close_diff_pct,
+            "close_abs_error": close_abs_error,
+            "close_hit_1pct": close_hit_1pct,
+            "close_in_band80": close_in_band80,
+            "floor_diff": floor_diff,
+            "floor_diff_pct": floor_diff_pct,
+            "floor_held": floor_held,
             "source": q.get("source") or SOURCE_OPENAPI,
         })
 
@@ -239,9 +290,12 @@ def main() -> None:
             if key not in by_key:
                 by_key[key] = len(observations)
                 observations.append(x)
-            elif x.get("source") == SOURCE_OPENAPI and observations[by_key[key]].get("source") != SOURCE_OPENAPI:
-                # Upgrade MIS same-day observation once official OpenAPI daily file publishes.
-                observations[by_key[key]] = x
+            else:
+                prev = observations[by_key[key]]
+                upgrade_source = x.get("source") == SOURCE_OPENAPI and prev.get("source") != SOURCE_OPENAPI
+                enrich_close = prev.get("actual_close") is None and x.get("actual_close") is not None
+                if upgrade_source or enrich_close:
+                    observations[by_key[key]] = x
     dates = sorted({x.get("date") for x in observations if x.get("date")})[-window_days:]
     observations = [x for x in observations if x.get("date") in dates]
 
@@ -253,6 +307,25 @@ def main() -> None:
             "hit_rate": sum(x["hit_1pct"] for x in items) / len(items),
             "mae": sum(x["abs_error"] for x in items) / len(items),
             "bias": sum(x["error"] for x in items) / len(items),
+        }
+
+    def close_summary(items: list[dict]) -> dict:
+        valid = [x for x in items if x.get("actual_close") is not None and x.get("close_abs_error") is not None]
+        band_valid = [x for x in items if x.get("close_in_band80") is not None]
+        floor_valid = [x for x in items if x.get("floor_held") is not None]
+        if not valid and not floor_valid:
+            return {
+                "observations": 0, "days": 0, "hit_1pct_rate": None, "mae": None,
+                "bias": None, "in_band80_rate": None, "floor_held_rate": None,
+            }
+        return {
+            "observations": len(valid),
+            "days": len({x["date"] for x in valid}),
+            "hit_1pct_rate": (sum(x["close_hit_1pct"] for x in valid) / len(valid)) if valid else None,
+            "mae": (sum(x["close_abs_error"] for x in valid) / len(valid)) if valid else None,
+            "bias": (sum(x["close_diff_pct"] for x in valid) / len(valid)) if valid else None,
+            "in_band80_rate": (sum(x["close_in_band80"] for x in band_valid) / len(band_valid)) if band_valid else None,
+            "floor_held_rate": (sum(x["floor_held"] for x in floor_valid) / len(floor_valid)) if floor_valid else None,
         }
 
     recent = observations
@@ -278,6 +351,7 @@ def main() -> None:
         "favorite_codes_configured": sorted(favorite_codes),
         "definition": f"absolute prediction error <= {tolerance:.2%}",
         "rolling": summary(recent), "latest_day": summary(rows),
+        "close_rolling": close_summary(recent), "close_latest_day": close_summary(rows),
         "publication_gate": {
             "target_hit_rate": 0.80, "minimum_observations": 100,
             "passed": bool(summary(recent)["hit_rate"] is not None and summary(recent)["hit_rate"] >= 0.80 and len(recent) >= 100),
