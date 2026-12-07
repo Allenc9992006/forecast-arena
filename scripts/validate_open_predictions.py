@@ -27,24 +27,32 @@ URLS = {
     "TWSE": "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
     "TPEX": "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes",
 }
+MIS_URL = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp"
+MIS_BATCH_SIZE = 100
+SOURCE_OPENAPI = "TWSE/TPEX official daily quote OpenAPI"
+SOURCE_MIS = "TWSE MIS official exchange quote"
+
+
+def fetch_json(url: str, timeout: int = 45, attempts: int = 3):
+    last = None
+    for attempt in range(attempts):
+        try:
+            req = Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; ForecastArena-validator/1.0)"})
+            with urlopen(req, timeout=timeout) as response:
+                raw = response.read()
+            return json.loads(raw.decode("utf-8"))
+        except Exception as exc:  # pragma: no cover
+            last = exc
+            if attempt < attempts - 1:
+                time.sleep(2 ** (attempt + 1))
+    raise RuntimeError(f"unable to fetch {url} after {attempts} attempts: {last}")
 
 
 def fetch(url: str) -> list[dict]:
-    last = None
-    for attempt in range(4):
-        try:
-            req = Request(url, headers={"User-Agent": "ForecastArena-validator/1.0"})
-            with urlopen(req, timeout=60) as response:
-                raw = response.read()
-            value = json.loads(raw.decode("utf-8"))
-            if not isinstance(value, list):
-                raise ValueError("expected JSON array")
-            return value
-        except Exception as exc:  # pragma: no cover
-            last = exc
-            if attempt < 3:
-                time.sleep(2 ** (attempt + 1))
-    raise RuntimeError(f"unable to fetch {url} after 4 attempts: {last}")
+    value = fetch_json(url, timeout=25, attempts=2)
+    if not isinstance(value, list):
+        raise ValueError("expected JSON array")
+    return value
 
 
 def num(value) -> float | None:
@@ -74,8 +82,14 @@ def load_json(path: Path, default):
 def quote_rows() -> tuple[str, dict[str, dict], dict[str, int]]:
     merged: dict[str, dict] = {}
     dates = []
+    errors = {}
     for market, url in URLS.items():
-        for row in fetch(url):
+        try:
+            data = fetch(url)
+        except Exception as exc:  # pragma: no cover
+            errors[market] = str(exc)
+            continue
+        for row in data:
             code = str(row.get("Code") or row.get("SecuritiesCompanyCode") or "").strip()
             date = roc_date(row.get("Date"))
             opening = num(row.get("OpeningPrice") or row.get("Open"))
@@ -91,14 +105,64 @@ def quote_rows() -> tuple[str, dict[str, dict], dict[str, int]]:
                 "high": num(row.get("HighestPrice") or row.get("High")),
                 "low": num(row.get("LowestPrice") or row.get("Low")),
                 "close": num(row.get("ClosingPrice") or row.get("Close")),
+                "source": SOURCE_OPENAPI,
             }
     if not dates:
-        raise RuntimeError("official quote endpoints returned no dated opening prices")
+        return "", {}, {m: 0 for m in URLS}
     latest = max(dates)
     latest_rows = {k: v for k, v in merged.items() if v["date"] == latest}
     counts = {m: sum(1 for v in latest_rows.values() if v["market"] == m) for m in URLS}
-    if any(count == 0 for count in counts.values()):
-        raise RuntimeError(f"incomplete official quote coverage on {latest}: {counts}")
+    return latest, latest_rows, counts
+
+
+def fetch_mis_rows(candidates: list[dict]) -> tuple[str, dict[str, dict], dict[str, int]]:
+    channels: list[str] = []
+    seen: set[str] = set()
+    for p in candidates:
+        ticker = str(p.get("ticker") or "")
+        code = ticker_code(ticker)
+        if not code:
+            continue
+        market = market_for_ticker(ticker, p)
+        ex = "otc" if market == "TPEX" else "tse"
+        ch = f"{ex}_{code}.tw"
+        if ch not in seen:
+            seen.add(ch)
+            channels.append(ch)
+    merged: dict[str, dict] = {}
+    dates: list[str] = []
+    for idx in range(0, len(channels), MIS_BATCH_SIZE):
+        batch = channels[idx : idx + MIS_BATCH_SIZE]
+        url = f"{MIS_URL}?ex_ch={'|'.join(batch)}&json=1&delay=0"
+        payload = fetch_json(url, timeout=25, attempts=3)
+        for item in payload.get("msgArray") or []:
+            code = str(item.get("c") or "").strip()
+            date = roc_date(item.get("d"))
+            opening = num(item.get("o"))
+            if not code or not date or opening is None:
+                continue
+            ex = str(item.get("ex") or "").lower()
+            market = "TPEX" if ex == "otc" else "TWSE"
+            dates.append(date)
+            merged[f"{code}.{market}"] = {
+                "ticker": f"{code}.{market}",
+                "code": code,
+                "market": market,
+                "date": date,
+                "open": opening,
+                "high": num(item.get("h")),
+                "low": num(item.get("l")),
+                "close": num(item.get("z")),
+                "quote_time": str(item.get("t") or "").strip() or None,
+                "source": SOURCE_MIS,
+            }
+        if idx + MIS_BATCH_SIZE < len(channels):
+            time.sleep(0.5)
+    if not dates:
+        return "", {}, {"TWSE": 0, "TPEX": 0}
+    latest = max(dates)
+    latest_rows = {k: v for k, v in merged.items() if v["date"] == latest}
+    counts = {m: sum(1 for v in latest_rows.values() if v["market"] == m) for m in ("TWSE", "TPEX")}
     return latest, latest_rows, counts
 
 
@@ -123,6 +187,21 @@ def main() -> None:
     latest_date, quotes, market_counts = quote_rows()
     prediction_open_dates = sorted({str(p.get("open_date") or "") for p in predictions if p.get("open_date")})
     pred_codes = {ticker_code(p.get("ticker", "")) for p in predictions if p.get("ticker")}
+    target_preds = [
+        p for p in predictions
+        if p.get("open_date") and (not favorite_codes or ticker_code(p.get("ticker", "")) in favorite_codes)
+    ]
+    used_mis = False
+    if latest_date not in prediction_open_dates or any(market_counts.get(m, 0) == 0 for m in URLS):
+        try:
+            mis_date, mis_quotes, mis_counts = fetch_mis_rows(target_preds)
+            if mis_date and (mis_date in prediction_open_dates or mis_date > latest_date):
+                latest_date, quotes, market_counts = mis_date, mis_quotes, mis_counts
+                used_mis = True
+        except Exception as exc:  # pragma: no cover
+            print(f"TWSE MIS fallback unavailable: {exc}", file=sys.stderr)
+    if not latest_date or not quotes:
+        raise RuntimeError("both TWSE/TPEX OpenAPI and TWSE MIS returned no dated opening prices")
     rows = []
     for p in predictions:
         target = str(p.get("open_date") or "")
@@ -148,14 +227,21 @@ def main() -> None:
             "error": error, "abs_error": abs(error),
             "hit_1pct": int(abs(error) <= tolerance),
             "pred_gap": gap_pred, "actual_gap": gap_actual,
-            "source": "TWSE/TPEX official daily quote OpenAPI",
+            "source": q.get("source") or SOURCE_OPENAPI,
         })
 
     history = load_json(HISTORY_PATH, {"observations": [], "days": []})
     observations = [x for x in history.get("observations", []) if isinstance(x, dict)]
     if rows:
-        existing = {(x.get("date"), x.get("ticker")) for x in observations}
-        observations.extend(x for x in rows if (x["date"], x["ticker"]) not in existing)
+        by_key = {(x.get("date"), x.get("ticker")): i for i, x in enumerate(observations)}
+        for x in rows:
+            key = (x["date"], x["ticker"])
+            if key not in by_key:
+                by_key[key] = len(observations)
+                observations.append(x)
+            elif x.get("source") == SOURCE_OPENAPI and observations[by_key[key]].get("source") != SOURCE_OPENAPI:
+                # Upgrade MIS same-day observation once official OpenAPI daily file publishes.
+                observations[by_key[key]] = x
     dates = sorted({x.get("date") for x in observations if x.get("date")})[-window_days:]
     observations = [x for x in observations if x.get("date") in dates]
 
@@ -199,13 +285,14 @@ def main() -> None:
         },
         "pipeline_health": {
             "status": "matched" if rows else "awaiting_matching_market_date",
+            "quote_source_used": SOURCE_MIS if used_mis else SOURCE_OPENAPI,
             "prediction_open_dates": prediction_open_dates,
             "latest_market_date": latest_date,
             "configured_codes_found": sorted(c for c in favorite_codes if c in pred_codes),
             "configured_codes_missing": sorted(c for c in favorite_codes if c not in pred_codes),
             "quote_counts_by_market": market_counts,
         },
-        "sources": list(URLS.values()),
+        "sources": list(URLS.values()) + ([MIS_URL] if used_mis else []),
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     HISTORY_PATH.write_text(json.dumps({"observations": observations, "days": dates}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-07T07:52:05.264185+00:00",
-  "validated_market_date": "2026-12-04",
-  "new_observations": 0,
+  "generated_at": "2026-12-07T09:05:53.306770+00:00",
+  "validated_market_date": "2026-12-07",
+  "new_observations": 4,
   "scope": "configured favorite_codes",
   "favorite_codes_configured": [
     "2330",
@@ -11,18 +11,18 @@
   ],
   "definition": "absolute prediction error <= 1.00%",
   "rolling": {
-    "observations": 0,
-    "days": 0,
-    "hit_rate": null,
-    "mae": null,
-    "bias": null
+    "observations": 4,
+    "days": 1,
+    "hit_rate": 0.5,
+    "mae": 0.026421174642601963,
+    "bias": -0.010388594721849276
   },
   "latest_day": {
-    "observations": 0,
-    "days": 0,
-    "hit_rate": null,
-    "mae": null,
-    "bias": null
+    "observations": 4,
+    "days": 1,
+    "hit_rate": 0.5,
+    "mae": 0.026421174642601963,
+    "bias": -0.010388594721849276
   },
   "publication_gate": {
     "target_hit_rate": 0.8,
@@ -31,11 +31,12 @@
     "note": "Passing this diagnostic gate does not constitute an investment recommendation."
   },
   "pipeline_health": {
-    "status": "awaiting_matching_market_date",
+    "status": "matched",
+    "quote_source_used": "TWSE MIS official exchange quote",
     "prediction_open_dates": [
       "2026-12-07"
     ],
-    "latest_market_date": "2026-12-04",
+    "latest_market_date": "2026-12-07",
     "configured_codes_found": [
       "2330",
       "2449",
@@ -44,12 +45,13 @@
     ],
     "configured_codes_missing": [],
     "quote_counts_by_market": {
-      "TWSE": 1380,
-      "TPEX": 4908
+      "TWSE": 3,
+      "TPEX": 1
     }
   },
   "sources": [
     "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
-    "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
+    "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes",
+    "https://mis.twse.com.tw/stock/api/getStockInfo.jsp"
   ]
 }

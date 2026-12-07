@@ -1,4 +1,63 @@
 {
-  "observations": [],
-  "days": []
+  "observations": [
+    {
+      "date": "2026-12-07",
+      "ticker": "2330.TW",
+      "code": "2330",
+      "pred_open": 2218.3281224170332,
+      "last_close": 2260.0,
+      "actual_open": 2215.0,
+      "error": 0.0015025383372611056,
+      "abs_error": 0.0015025383372611056,
+      "hit_1pct": 1,
+      "pred_gap": -0.018438883886268465,
+      "actual_gap": -0.019911504424778736,
+      "source": "TWSE MIS official exchange quote"
+    },
+    {
+      "date": "2026-12-07",
+      "ticker": "2449.TW",
+      "code": "2449",
+      "pred_open": 195.8068980858064,
+      "last_close": 201.0,
+      "actual_open": 190.0,
+      "error": 0.03056262150424427,
+      "abs_error": 0.03056262150424427,
+      "hit_1pct": 0,
+      "pred_gap": -0.02583632793131141,
+      "actual_gap": -0.05472636815920395,
+      "source": "TWSE MIS official exchange quote"
+    },
+    {
+      "date": "2026-12-07",
+      "ticker": "7835.TW",
+      "code": "7835",
+      "pred_open": 12.853536701194407,
+      "last_close": 13.0,
+      "actual_open": 13.75,
+      "error": -0.0651973308222249,
+      "abs_error": 0.0651973308222249,
+      "hit_1pct": 0,
+      "pred_gap": -0.011266407600430184,
+      "actual_gap": 0.05769230769230771,
+      "source": "TWSE MIS official exchange quote"
+    },
+    {
+      "date": "2026-12-07",
+      "ticker": "3324.TWO",
+      "code": "3324",
+      "pred_open": 896.3863240523634,
+      "last_close": 920.0,
+      "actual_open": 904.0,
+      "error": -0.008422207906677581,
+      "abs_error": 0.008422207906677581,
+      "hit_1pct": 1,
+      "pred_gap": -0.025667039073517972,
+      "actual_gap": -0.017391304347826098,
+      "source": "TWSE MIS official exchange quote"
+    }
+  ],
+  "days": [
+    "2026-12-07"
+  ]
 }
