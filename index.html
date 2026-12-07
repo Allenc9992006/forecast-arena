@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Forecast Arena — 台股相對報酬模型擂台</title>
-<meta name="description" content="台股開盤價、下月看法與個股技術分析（資料至 2026-12-04）。僅供研究參考，不構成投資建議。">
+<meta name="description" content="台股明日開盤價、未來 21 日價格區間、財報與收盤驗證（平日自動更新）。僅供研究參考，不構成投資建議。">
 <link rel="icon" href="favicon.ico" type="image/x-icon">
 <style>
   :root { color-scheme: dark;
@@ -277,7 +277,7 @@
       <p class="note" id="fav-unsaved" hidden>我的最愛沒有存成功，請再按一次</p>
     </section>
 
-    <section id="hero" class="hero" data-draw="hero" data-source="forecast open_pred daily_stats touch hold quotes daily_path"></section>
+    <section id="hero" class="hero" data-draw="hero" data-source="forecast open_pred open_summary daily_stats touch hold quotes daily_path"></section>
 
     <section>
       <ol class="flow">
@@ -293,7 +293,7 @@
 
     <section class="card" id="s1">
       <div class="step"><span class="n">1</span><h2>明天的價格：<span data-draw="s1_title">—</span></h2></div>
-      <div class="kv" data-draw="s1_kv" data-source="open_pred touch"></div>
+      <div class="kv" data-draw="s1_kv" data-source="open_pred open_summary touch"></div>
       <h3>歷史命中率</h3>
       <div class="tw"><table>
         <thead><tr><th>價格</th><th>意思</th><th>實際命中率</th><th>最差年份</th><th>結論</th></tr></thead>

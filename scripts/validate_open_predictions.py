@@ -370,6 +370,11 @@ def main() -> None:
         },
         "sources": list(URLS.values()) + ([MIS_URL] if used_mis else []),
     }
+    if not rows:
+        prev_report = load_json(REPORT_PATH, {})
+        prev_vdate = str(prev_report.get("validated_market_date") or "")
+        if prev_report.get("new_observations") and prev_vdate and prev_vdate >= latest_date:
+            report = prev_report
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     HISTORY_PATH.write_text(json.dumps({"observations": observations, "days": dates}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

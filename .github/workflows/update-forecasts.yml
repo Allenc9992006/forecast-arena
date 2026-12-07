@@ -1,0 +1,88 @@
+name: Update daily forecasts
+
+on:
+  schedule:
+    # 16:10 Asia/Taipei (08:10 UTC), Mon-Fri: after 15:20 close quotes, 15:30 validation, and 15:50 email report.
+    - cron: "10 8 * * 1-5"
+    # 08:15 Asia/Taipei (00:15 UTC), Mon-Fri: after US market close, before 09:00 Taiwan market open.
+    - cron: "15 0 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: update-daily-forecasts
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Roll forecasts and refresh overnight signals
+        run: python scripts/update_daily_forecasts.py
+
+      - name: Commit updated forecasts when changed
+        run: |
+          if git diff --quiet -- \
+            data/open_summary.json \
+            data/open_pred.json \
+            data/touch.json \
+            data/daily_stats.json \
+            data/daily_path.json \
+            data/daily_hist.json \
+            data/hold.json \
+            data/forecast.json \
+            data/market.json; then
+            echo "Daily forecasts are unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            data/open_summary.json \
+            data/open_pred.json \
+            data/touch.json \
+            data/daily_stats.json \
+            data/daily_path.json \
+            data/daily_hist.json \
+            data/hold.json \
+            data/forecast.json \
+            data/market.json
+          git commit -m "Update daily forecasts"
+          git push
+
+      - name: Open monitoring issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DAY="$(date -u +%F)"
+          TITLE="[Monitoring] Update daily forecasts failed ($DAY)"
+          if gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq 'length' | grep -qv '^0$'; then
+            echo "Monitoring issue already open for $DAY."
+            exit 0
+          fi
+          gh issue create \
+            --title "$TITLE" \
+            --body "$(cat <<EOF
+          Scheduled forecast update workflow **Update daily forecasts** failed.
+
+          - Workflow: ${{ github.workflow }}
+          - Event: ${{ github.event_name }}
+          - Run URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          - Commit: ${{ github.sha }}
+          - UTC Time: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+          EOF
+          )"

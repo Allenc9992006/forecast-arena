@@ -8,6 +8,7 @@ on:
       - "Update stock quotes"
       - "Update financial data"
       - "Validate open predictions"
+      - "Update daily forecasts"
     types: [completed]
     branches: [main]
   workflow_dispatch:

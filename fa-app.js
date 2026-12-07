@@ -147,12 +147,20 @@
       const q = quoteOf(t);
       const qd = dash.data('quotes');
       const isSameDay = Boolean(q && o && q.quote_date && o.open_date && q.quote_date === o.open_date);
-      const isClosedToday = Boolean(isSameDay && q.price != null && (q.price_basis === 'official_close' || (q.quote_time && q.quote_time >= '13:30:00')));
+      const isClosedQuote = Boolean(q && q.price != null && (q.price_basis === 'official_close' || (q.quote_time && q.quote_time >= '13:30:00')));
+      const isClosedToday = Boolean(isSameDay && isClosedQuote);
+      const osList = rows('open_summary');
+      const OS = osList && osList.length ? osList[0] : null;
+      const overnightNote = OS && OS.overnight_status === 'pending_us_close'
+        ? `基準預估（尚未計入今晚美股，明早 08:15 美股收盤後自動更新）`
+        : (OS && OS.overnight_status === 'us_closed'
+          ? `已計入最新美股收盤（${OS.us_close_date || ''}：S&P ${spct2(OS.spx_overnight)}／費半 ${spct2(OS.sox_overnight)}）`
+          : null);
       const lq = el('div', 'live-quote');
       const lqh = el('div', 'lq-head'), lqhl = el('div', 'lq-head-l');
-      lqhl.append(el('span', 'lbl', isClosedToday ? `今日收盤價（${q.quote_date}）` : '目前股價'));
+      lqhl.append(el('span', 'lbl', isClosedQuote && q.quote_date ? `最新收盤價（${q.quote_date}）` : '目前股價'));
       const basisMap = {
-        trade: [isClosedToday ? '當日收盤成交' : '最新成交快照', 'is-live'],
+        trade: [isClosedQuote ? '當日收盤成交' : '最新成交快照', 'is-live'],
         bid_ask: ['最佳委買賣', 'is-live'],
         official_close: ['最新官方收盤', ''],
         prev_close: ['參考價／前收', ''],
@@ -259,6 +267,7 @@
           kvCell(`前交易日收盤（${o.as_of}）`, mark(el('div', 'v', px(o.last_close)), 'open_pred', 'last_close', w)),
         );
         L.append(kv);
+        if (overnightNote) L.append(el('div', 'kpi-note', overnightNote));
       } else {
         L.append(el('p', 'note', `沒有明日預測：${f.reasons || '這檔近期資料不足'}`));
       }
@@ -403,7 +412,10 @@
   });
 
   // ---------- 1. tomorrow ----------
-  dash.draw('s1_title', (e) => { e.textContent = nameOf(current()); });
+  dash.draw('s1_title', (e) => {
+    const o = find('open_pred', current());
+    e.textContent = o && o.open_date ? `${nameOf(current())}（${o.open_date}）` : nameOf(current());
+  });
   dash.draw('s1_kv', (box) => {
     const t = current(), o = find('open_pred', t), tc = find('touch', t), w = `ticker=${enc(t)}`;
     box.replaceChildren();
