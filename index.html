@@ -486,31 +486,33 @@
 
     <section class="card" id="verify">
       <div class="step"><span class="n">6</span><h2>開盤驗證：預測 vs 實際</h2></div>
-      <p class="sub">每個交易日收盤後，把當天實際的開盤、最高、最低、收盤存進來，就能看到預測差多少、錯在哪裡，以及模型該怎麼調</p>
-      <h3>收盤後三步驟</h3>
-      <ol class="amend vf-steps">
-        <li>在資料更新成下一天之前，按「鎖定預測」把這天的開盤預測存下來，之後就不會被蓋掉</li>
-        <li>到證交所「每日收盤行情（全部）」與櫃買中心「上櫃股票每日收盤行情」下載 CSV 或 JSON，選檔案或直接貼上內容</li>
-        <li>按「儲存實際行情」，下面的誤差、圖表與改善建議會自動更新</li>
-      </ol>
+      <p class="sub">系統每個交易日收盤後（15:30 台北時間）會由 GitHub Actions 自動匯入全市場實際開盤、最高、最低、收盤行情並與預測比對，無需手動上傳；如需覆寫或手動補登，可展開下方手動工具</p>
       <p class="lede" data-draw="vf_lockinfo" data-source="openlog open_pred">—</p>
-      <div class="vf-form">
-        <label class="vf-field"><span class="lbl">交易日</span><input type="date" id="vf-date" min="2026-01-01" max="2030-12-31"></label>
-        <button class="btn btn-ghost" type="button" id="vf-lock">鎖定預測</button>
-      </div>
-      <div class="vf-form">
-        <label class="vf-field vf-grow"><span class="lbl">行情檔（上市、上櫃可以一起選）</span><input type="file" id="vf-file" accept=".csv,.json,.txt" multiple></label>
-      </div>
-      <label class="vf-field vf-block"><span class="lbl">或貼上行情內容</span><textarea id="vf-paste" rows="3" placeholder="證券代號,證券名稱,成交股數,成交筆數,成交金額,開盤價,最高價,最低價,收盤價,…"></textarea></label>
-      <div class="vf-form"><button class="btn" type="button" id="vf-save">儲存實際行情</button></div>
       <details>
-        <summary>只想記一檔：手動輸入</summary>
+        <summary>手動補登或上傳實際行情（選填，系統平日收盤後會自動匯入）</summary>
+        <ol class="amend vf-steps">
+          <li>在資料更新成下一天之前，可按「鎖定預測」將本機預測備份下來</li>
+          <li>若要手動匯入，可上傳證交所「每日收盤行情（全部）」與櫃買中心「上櫃股票每日收盤行情」CSV/JSON，或貼上內容</li>
+          <li>按「儲存實際行情」後，下方誤差、圖表與改善建議會即時重算</li>
+        </ol>
         <div class="vf-form">
-          <span class="lbl">股票 <b data-draw="vf_one_name" data-source="forecast favorites">—</b></span>
-          <label class="vf-field"><span class="lbl">實際開盤</span><input type="number" step="any" min="0" id="vf-one-open"></label>
-          <label class="vf-field"><span class="lbl">收盤（可空白）</span><input type="number" step="any" min="0" id="vf-one-close"></label>
-          <button class="btn btn-ghost" type="button" id="vf-one-save">儲存這檔</button>
+          <label class="vf-field"><span class="lbl">交易日</span><input type="date" id="vf-date" min="2026-01-01" max="2030-12-31"></label>
+          <button class="btn btn-ghost" type="button" id="vf-lock">鎖定預測</button>
         </div>
+        <div class="vf-form">
+          <label class="vf-field vf-grow"><span class="lbl">行情檔（上市、上櫃可以一起選）</span><input type="file" id="vf-file" accept=".csv,.json,.txt" multiple></label>
+        </div>
+        <label class="vf-field vf-block"><span class="lbl">或貼上行情內容</span><textarea id="vf-paste" rows="3" placeholder="證券代號,證券名稱,成交股數,成交筆數,成交金額,開盤價,最高價,最低價,收盤價,…"></textarea></label>
+        <div class="vf-form"><button class="btn" type="button" id="vf-save">儲存實際行情</button></div>
+        <details>
+          <summary>只想記一檔：手動輸入</summary>
+          <div class="vf-form">
+            <span class="lbl">股票 <b data-draw="vf_one_name" data-source="forecast favorites">—</b></span>
+            <label class="vf-field"><span class="lbl">實際開盤</span><input type="number" step="any" min="0" id="vf-one-open"></label>
+            <label class="vf-field"><span class="lbl">收盤（可空白）</span><input type="number" step="any" min="0" id="vf-one-close"></label>
+            <button class="btn btn-ghost" type="button" id="vf-one-save">儲存這檔</button>
+          </div>
+        </details>
       </details>
       <p class="note" data-draw="vf_status" role="status">—</p>
 

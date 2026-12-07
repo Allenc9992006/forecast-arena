@@ -33,13 +33,13 @@ jobs:
 
       - name: Commit validation diagnostics when changed
         run: |
-          if git diff --quiet -- data/validation; then
+          if git diff --quiet -- data/validation data/seed-openlog.json; then
             echo "Validation diagnostics are unchanged."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/validation
+          git add data/validation data/seed-openlog.json
           git commit -m "Validate open predictions"
           git push
 

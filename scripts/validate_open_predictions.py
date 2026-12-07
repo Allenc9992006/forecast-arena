@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PRED_PATH = ROOT / "data" / "open_pred.json"
 DAILY_PATH = ROOT / "data" / "daily_path.json"
 TOUCH_PATH = ROOT / "data" / "touch.json"
+QUOTES_PATH = ROOT / "data" / "quotes.json"
+SEED_OPENLOG_PATH = ROOT / "data" / "seed-openlog.json"
 CONFIG_PATH = ROOT / "data" / "validation_config.json"
 OUT_DIR = ROOT / "data" / "validation"
 HISTORY_PATH = OUT_DIR / "open_validation.json"
@@ -372,7 +374,118 @@ def main() -> None:
     HISTORY_PATH.write_text(json.dumps({"observations": observations, "days": dates}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     CANDIDATE_PATH.write_text(json.dumps(candidate, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    update_seed_openlog(
+        latest_date=latest_date,
+        predictions=predictions,
+        touches=touches,
+        quotes=quotes,
+        used_mis=used_mis,
+        window_days=window_days,
+    )
     print(json.dumps({"date": latest_date, "new": len(rows), "rolling": report["rolling"], "gate": report["publication_gate"]}, ensure_ascii=False))
+
+
+def fmt_compact(v: float | None) -> str:
+    if v is None or not math.isfinite(v) or v <= 0:
+        return ""
+    return f"{v:.6g}"
+
+
+def update_seed_openlog(
+    *,
+    latest_date: str,
+    predictions: list[dict],
+    touches: list[dict],
+    quotes: dict[str, dict],
+    used_mis: bool,
+    window_days: int,
+) -> None:
+    """Maintain data/seed-openlog.json so the web Section 6 verification panel renders automatically."""
+    seed = load_json(SEED_OPENLOG_PATH, {})
+    if not isinstance(seed, dict):
+        seed = {}
+
+    day_preds = [p for p in predictions if str(p.get("open_date") or "") == latest_date]
+    if not day_preds:
+        return
+
+    touch_map = {
+        str(t.get("ticker") or ""): t
+        for t in touches
+        if isinstance(t, dict) and str(t.get("open_date") or "") == latest_date
+    }
+    pred_items: list[str] = []
+    as_of = ""
+    for p in day_preds:
+        ticker = str(p.get("ticker") or "").strip()
+        po = num(p.get("pred_open"))
+        lc = num(p.get("last_close"))
+        if not ticker or po is None or lc is None:
+            continue
+        if not as_of and p.get("as_of"):
+            as_of = str(p["as_of"])
+        t = touch_map.get(ticker) or {}
+        fl = fmt_compact(num(t.get("floor_price")))
+        b70 = fmt_compact(num(t.get("buy70_price")))
+        pred_items.append(f"{ticker}|{fmt_compact(po)}|{fmt_compact(lc)}|{fl}|{b70}")
+
+    # Build full-market actual map for latest_date: start with data/quotes.json (when same date), overlay official quotes.
+    actual_by_ticker: dict[str, dict] = {}
+    quotes_snapshot = load_json(QUOTES_PATH, {})
+    if isinstance(quotes_snapshot, dict):
+        for r in quotes_snapshot.get("rows") or []:
+            if str(r.get("quote_date") or "") != latest_date:
+                continue
+            t = str(r.get("ticker") or "").strip()
+            op_v = num(r.get("open"))
+            if t and op_v is not None:
+                actual_by_ticker[t] = {
+                    "open": op_v,
+                    "high": num(r.get("high")),
+                    "low": num(r.get("low")),
+                    "close": num(r.get("price")),
+                }
+
+    code_to_ticker = {ticker_code(str(p.get("ticker") or "")): str(p.get("ticker") or "") for p in day_preds if p.get("ticker")}
+    for q in quotes.values():
+        if str(q.get("date") or "") != latest_date:
+            continue
+        t = code_to_ticker.get(str(q.get("code") or ""))
+        op_v = num(q.get("open"))
+        if t and op_v is not None:
+            prev = actual_by_ticker.get(t) or {}
+            actual_by_ticker[t] = {
+                "open": op_v,
+                "high": num(q.get("high")) or prev.get("high"),
+                "low": num(q.get("low")) or prev.get("low"),
+                "close": num(q.get("close")) or prev.get("close"),
+            }
+
+    actual_items = [
+        f"{t}|{fmt_compact(v['open'])}|{fmt_compact(v['high'])}|{fmt_compact(v['low'])}|{fmt_compact(v['close'])}"
+        for t, v in sorted(actual_by_ticker.items())
+    ]
+    if not actual_items:
+        return
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    existing = seed.get(latest_date) if isinstance(seed.get(latest_date), dict) else {}
+    entry = dict(existing)
+    if pred_items:
+        entry["preds"] = ";".join(pred_items)
+        entry["pred_count"] = len(pred_items)
+        if as_of:
+            entry["as_of"] = as_of
+        entry.setdefault("locked_at", now_iso)
+    entry["actual"] = ";".join(actual_items)
+    entry["actual_count"] = len(actual_items)
+    entry["actual_at"] = now_iso
+    entry["actual_source"] = "GitHub Actions 自動驗證（TWSE/TPEX 官方行情）" if not used_mis else "GitHub Actions 自動驗證（TWSE MIS 官方行情）"
+    seed[latest_date] = entry
+
+    keep_days = sorted(seed.keys())[-window_days:]
+    trimmed = {d: seed[d] for d in keep_days}
+    SEED_OPENLOG_PATH.write_text(json.dumps(trimmed, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

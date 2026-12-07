@@ -104,7 +104,29 @@
   const lsSet = (col, obj) => { try { localStorage.setItem(LS_PREFIX + col, JSON.stringify(obj)); } catch (e) { console.warn('localStorage unavailable', e); } };
   const seeds = {};
   // published history (seed) plus this browser's own additions on top
-  function colDocs(col) { return Object.assign({}, seeds[col] || {}, lsGet(col) || {}); }
+  function colDocs(col) {
+    const s = seeds[col] || {}, l = lsGet(col) || {}, out = {};
+    new Set([...Object.keys(s), ...Object.keys(l)]).forEach((k) => {
+      const sv = s[k], lv = l[k];
+      if (sv && lv && typeof sv === 'object' && typeof lv === 'object' && !Array.isArray(sv) && !Array.isArray(lv)) {
+        const merged = Object.assign({}, sv, lv);
+        if (sv.preds && (!lv.preds || (sv.pred_count || 0) > (lv.pred_count || 0))) {
+          merged.preds = sv.preds;
+          if (sv.pred_count != null) merged.pred_count = sv.pred_count;
+        }
+        if (sv.actual && (!lv.actual || (sv.actual_count || 0) > (lv.actual_count || 0))) {
+          merged.actual = sv.actual;
+          if (sv.actual_count != null) merged.actual_count = sv.actual_count;
+          if (sv.actual_at) merged.actual_at = sv.actual_at;
+          if (sv.actual_source) merged.actual_source = sv.actual_source;
+        }
+        out[k] = merged;
+      } else {
+        out[k] = lv !== undefined ? lv : sv;
+      }
+    });
+    return out;
+  }
   function refreshStore(col) {
     const id = stores[col];
     if (!id) return;
