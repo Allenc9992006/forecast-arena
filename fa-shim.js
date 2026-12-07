@@ -89,7 +89,11 @@
   };
 
   // redraw when something is shown (tabs, panels) or the window is resized
-  const mo = new MutationObserver((list) => { if (list.some((m) => m.attributeName === 'hidden')) scheduleAll(); });
+  const mo = new MutationObserver((list) => {
+    if (list.some((m) => m.attributeName === 'hidden' && !m.target.hidden && !m.target.classList.contains('tip') && m.target.querySelector && m.target.querySelector('[data-draw]'))) {
+      scheduleAll();
+    }
+  });
   document.addEventListener('DOMContentLoaded', () => {
     mo.observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true });
     scheduleAll();

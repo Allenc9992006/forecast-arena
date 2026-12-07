@@ -578,25 +578,51 @@
       st.drawn = true;
       const tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
       const rule = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-axis)').style('display', 'none');
+      const dot = svg.append('circle').attr('r', 4.5).style('fill', 'var(--amber)').style('stroke', 'var(--color-panel)').attr('stroke-width', 2).style('display', 'none');
       const pts = [...hist.map((d) => ({ t: d.t, kind: 'h', d })), ...path.map((d) => ({ t: d.t, kind: 'f', d }))];
       const bis = d3.bisector((p) => p.t).center;
-      svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+      let pinned = null;
+      const syncRow = (p) => {
+        const key = p && p.kind === 'f' ? `${enc(t)},${p.d.h}` : null;
+        document.querySelectorAll('[data-draw="dp_table"] tr').forEach((tr) => tr.classList.toggle('t-hit', Boolean(key && tr.dataset.key === key)));
+      };
+      const renderPoint = (p, isPinned) => {
+        if (!p) { tip.hidden = true; tip.classList.remove('is-pinned'); rule.style('display', 'none'); dot.style('display', 'none'); syncRow(null); return; }
+        const py = p.kind === 'h' ? y(p.d.v) : y(p.d.p50);
+        rule.style('display', null).attr('x1', x(p.t)).attr('x2', x(p.t));
+        dot.style('display', null).attr('cx', x(p.t)).attr('cy', py).style('fill', p.kind === 'h' ? 'var(--color-fg)' : 'var(--amber)');
+        tip.replaceChildren();
+        const add = (txt, bold) => { const d = el('div', null, txt); if (bold) d.style.fontWeight = '700'; tip.append(d); };
+        add(d3.utcFormat('%Y-%m-%d')(p.t), true);
+        if (p.kind === 'h') add(`實際收盤 ${px(p.d.v)}`);
+        else {
+          add(`第 ${p.d.h} 個交易日`); add(`中位數 ${px(p.d.p50)}`); add(`80% 範圍 ${px(p.d.p10)} – ${px(p.d.p90)}`);
+          if (p.d.h === 1 && tc) add(`90% 信心：收盤不低於 ${px(tc.floor_price)}`);
+        }
+        if (isPinned) tip.append(el('div', 'tip-pin', '已點選鎖定（再點一下取消）'));
+        tip.classList.toggle('is-pinned', Boolean(isPinned));
+        tip.hidden = false;
+        const left = x(p.t) / W * box.clientWidth, tw = tip.offsetWidth;
+        tip.style.left = `${Math.min(Math.max(0, left + 12), Math.max(0, box.clientWidth - tw))}px`; tip.style.top = '8px';
+        syncRow(p);
+      };
+      const pickAt = (ev) => {
+        const [mx] = d3.pointer(ev, svg.node());
+        return pts[bis(pts, x.invert(mx))] || null;
+      };
+      svg.append('rect').attr('class', 'chart-hit').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
         .on('pointermove', (ev) => {
-          const [mx] = d3.pointer(ev), p = pts[bis(pts, x.invert(mx))]; if (!p) return;
-          rule.style('display', null).attr('x1', x(p.t)).attr('x2', x(p.t));
-          tip.replaceChildren();
-          const add = (txt, bold) => { const d = el('div', null, txt); if (bold) d.style.fontWeight = '700'; tip.append(d); };
-          add(d3.utcFormat('%Y-%m-%d')(p.t), true);
-          if (p.kind === 'h') add(`實際收盤 ${px(p.d.v)}`);
-          else {
-            add(`第 ${p.d.h} 個交易日`); add(`中位數 ${px(p.d.p50)}`); add(`80% 範圍 ${px(p.d.p10)} – ${px(p.d.p90)}`);
-            if (p.d.h === 1 && tc) add(`90% 信心：收盤不低於 ${px(tc.floor_price)}`);
-          }
-          tip.hidden = false;
-          const left = x(p.t) / W * box.clientWidth, tw = tip.offsetWidth;
-          tip.style.left = `${Math.min(Math.max(0, left + 12), box.clientWidth - tw)}px`; tip.style.top = '8px';
+          if (ev.pointerType === 'touch') return;
+          if (pinned) return;
+          renderPoint(pickAt(ev), false);
         })
-        .on('pointerleave', () => { tip.hidden = true; rule.style('display', 'none'); });
+        .on('click', (ev) => {
+          const p = pickAt(ev);
+          if (!p) return;
+          if (pinned && pinned.t.getTime() === p.t.getTime()) { pinned = null; renderPoint(null, false); }
+          else { pinned = p; renderPoint(p, true); }
+        })
+        .on('pointerleave', () => { if (!pinned) renderPoint(null, false); });
     },
   });
   dash.draw('dp_table', (tb) => {
@@ -638,23 +664,66 @@
     const x = d3.scaleLinear().domain([0, 1]).range([lw, W - 8]);
     const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
       .attr('aria-label', '價格變動來源占比：' + bars.map((b) => b.label + ' ' + PARTS.map(([k, n]) => `${n} ${pct(b.row[k] || 0)}`).join('、')).join('；'));
+    const tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
+    const avgRow = avg.status === 'ok' && avg.data.length ? avg.data[0] : null;
+    let pinnedIdx = null;
+    const segs = [];
+    const showFactor = (j, cx, isPinned) => {
+      if (j == null) {
+        tip.hidden = true; tip.classList.remove('is-pinned');
+        segs.forEach((s) => s.style('opacity', 1).style('stroke', 'none'));
+        return;
+      }
+      const [k, name] = PARTS[j];
+      segs.forEach((s) => {
+        const on = Number(s.attr('data-idx')) === j;
+        s.style('opacity', on ? 1 : 0.35).style('stroke', on ? '#fff' : 'none').attr('stroke-width', on ? 1.5 : 0);
+      });
+      tip.replaceChildren();
+      const hd = el('div', null, name); hd.style.fontWeight = '700'; tip.append(hd);
+      if (me) tip.append(el('div', null, `這檔：${pct(me[k] || 0)}`));
+      if (avgRow) tip.append(el('div', null, `全體平均：${pct(avgRow[k] || 0)}`));
+      if (isPinned) tip.append(el('div', 'tip-pin', '已點選鎖定（再點一下取消）'));
+      tip.classList.toggle('is-pinned', Boolean(isPinned));
+      tip.hidden = false;
+      const left = (cx / W) * box.clientWidth;
+      tip.style.left = `${Math.min(Math.max(0, left - tip.offsetWidth / 2), Math.max(0, box.clientWidth - tip.offsetWidth))}px`;
+      tip.style.top = '0px';
+    };
     bars.forEach((b, i) => {
       const yy = top + i * (bh + gap);
       svg.append('text').attr('x', 0).attr('y', yy + bh / 2).attr('dy', '0.32em').text(b.label);
       let acc = 0;
-      PARTS.forEach(([k], j) => {
+      PARTS.forEach(([k, name], j) => {
         const v = b.row[k] || 0;
-        svg.append('rect').attr('x', x(acc)).attr('y', yy).attr('width', Math.max(0, x(acc + v) - x(acc))).attr('height', bh).style('fill', PCOL[j]);
-        if (x(acc + v) - x(acc) > 40) svg.append('text').attr('x', x(acc) + 5).attr('y', yy + bh / 2).attr('dy', '0.32em').style('fill', '#0a0e14').style('font-weight', '700').text(pct(v));
+        const sx = x(acc), sw = Math.max(0, x(acc + v) - sx), midX = sx + sw / 2;
+        const rect = svg.append('rect').attr('class', 'chart-seg').attr('data-idx', j).attr('x', sx).attr('y', yy).attr('width', sw).attr('height', bh).style('fill', PCOL[j])
+          .on('pointerenter', (ev) => { if (ev.pointerType !== 'touch' && pinnedIdx == null) showFactor(j, midX, false); })
+          .on('pointerleave', () => { if (pinnedIdx == null) showFactor(null, 0, false); })
+          .on('click', () => {
+            if (pinnedIdx === j) { pinnedIdx = null; showFactor(null, 0, false); }
+            else { pinnedIdx = j; showFactor(j, midX, true); }
+          });
+        segs.push(rect);
+        if (sw > 40) svg.append('text').attr('x', sx + 5).attr('y', yy + bh / 2).attr('dy', '0.32em').style('fill', '#0a0e14').style('font-weight', '700').style('pointer-events', 'none').text(pct(v));
         acc += v;
       });
     });
     const lg = svg.append('g').attr('transform', `translate(${lw},${H - 8})`);
     let ox = 0;
     PARTS.forEach(([, n], j) => {
-      lg.append('rect').attr('x', ox).attr('y', -10).attr('width', 11).attr('height', 11).style('fill', PCOL[j]);
-      const tt = lg.append('text').attr('x', ox + 15).attr('y', 0).text(n);
-      ox += 15 + (tt.node().getComputedTextLength() || 44) + 14;
+      const gItem = lg.append('g').attr('class', 'chart-seg').attr('transform', `translate(${ox},0)`);
+      gItem.append('rect').attr('x', 0).attr('y', -10).attr('width', 11).attr('height', 11).style('fill', PCOL[j]);
+      const tt = gItem.append('text').attr('x', 15).attr('y', 0).text(n);
+      const itemW = 15 + (tt.node().getComputedTextLength() || 44);
+      const midX = lw + ox + itemW / 2;
+      gItem.on('pointerenter', (ev) => { if (ev.pointerType !== 'touch' && pinnedIdx == null) showFactor(j, midX, false); })
+        .on('pointerleave', () => { if (pinnedIdx == null) showFactor(null, 0, false); })
+        .on('click', () => {
+          if (pinnedIdx === j) { pinnedIdx = null; showFactor(null, 0, false); }
+          else { pinnedIdx = j; showFactor(j, midX, true); }
+        });
+      ox += itemW + 14;
     });
   });
   dash.draw('at_note', (e) => {

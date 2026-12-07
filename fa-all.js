@@ -160,19 +160,38 @@
     });
     const tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
     const rule = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-axis)').style('display', 'none');
+    const dot = svg.append('circle').attr('r', 4.5).style('fill', 'var(--amber)').style('stroke', 'var(--color-panel)').attr('stroke-width', 2).style('display', 'none');
     const m5 = new Map(ma5.map((p) => [p.date, p.v])), m10 = new Map(ma10.map((p) => [p.date, p.v]));
-    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+    let pinnedDate = null;
+    const renderPt = (p, isPinned) => {
+      if (!p) { tip.hidden = true; tip.classList.remove('is-pinned'); rule.style('display', 'none'); dot.style('display', 'none'); return; }
+      rule.style('display', null).attr('x1', x(p.date)).attr('x2', x(p.date));
+      dot.style('display', null).attr('cx', x(p.date)).attr('cy', y(p.v));
+      const lines = [p.date, `收盤 ${px(p.v)}`];
+      if (m5.has(p.date)) lines.push(`5 日均線 ${px(m5.get(p.date))}`);
+      if (m10.has(p.date)) lines.push(`10 日均線 ${px(m10.get(p.date))}`);
+      const nodes = lines.map((l, i) => { const dd = el('div', null, l); if (!i) dd.style.fontWeight = '700'; return dd; });
+      if (isPinned) nodes.push(el('div', 'tip-pin', '已點選鎖定（再點一下取消）'));
+      tip.replaceChildren(...nodes);
+      tip.classList.toggle('is-pinned', Boolean(isPinned));
+      tip.hidden = false;
+      tip.style.left = `${Math.min(Math.max(0, (x(p.date) / W) * box.clientWidth + 12), Math.max(0, box.clientWidth - tip.offsetWidth))}px`; tip.style.top = '6px';
+    };
+    const pickAt = (ev) => {
+      const [mx] = d3.pointer(ev, svg.node());
+      return h.reduce((a, b) => (Math.abs(x(b.date) - mx) < Math.abs(x(a.date) - mx) ? b : a));
+    };
+    svg.append('rect').attr('class', 'chart-hit').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
       .on('pointermove', (ev) => {
-        const [mx] = d3.pointer(ev), p = h.reduce((a, b) => (Math.abs(x(b.date) - mx) < Math.abs(x(a.date) - mx) ? b : a));
-        rule.style('display', null).attr('x1', x(p.date)).attr('x2', x(p.date));
-        const lines = [p.date, `收盤 ${px(p.v)}`];
-        if (m5.has(p.date)) lines.push(`5 日均線 ${px(m5.get(p.date))}`);
-        if (m10.has(p.date)) lines.push(`10 日均線 ${px(m10.get(p.date))}`);
-        tip.replaceChildren(...lines.map((l, i) => { const dd = el('div', null, l); if (!i) dd.style.fontWeight = '700'; return dd; }));
-        tip.hidden = false;
-        tip.style.left = `${Math.min(Math.max(0, (x(p.date) / W) * box.clientWidth + 12), box.clientWidth - tip.offsetWidth)}px`; tip.style.top = '6px';
+        if (ev.pointerType === 'touch' || pinnedDate) return;
+        renderPt(pickAt(ev), false);
       })
-      .on('pointerleave', () => { tip.hidden = true; rule.style('display', 'none'); });
+      .on('click', (ev) => {
+        const p = pickAt(ev);
+        if (pinnedDate === p.date) { pinnedDate = null; renderPt(null, false); }
+        else { pinnedDate = p.date; renderPt(p, true); }
+      })
+      .on('pointerleave', () => { if (!pinnedDate) renderPt(null, false); });
   });
   dash.draw('st_trend_kv', (box) => {
     box.replaceChildren();

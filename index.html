@@ -125,10 +125,14 @@
   .fa th { color: var(--color-fg-muted); font-weight: 500; font-size: 14px; }
   .fa tbody tr.clickable { cursor: pointer; } .fa tbody tr.clickable:hover { background: #142030; }
   .fa .chart { position: relative; min-height: 300px; }
-  .fa .chart svg { display: block; width: 100%; }
+  .fa .chart svg { display: block; width: 100%; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .fa .chart-hit { cursor: crosshair; touch-action: pan-y; }
+  .fa .chart-seg { cursor: pointer; transition: opacity .15s; }
   .fa .chart text, .fa .lk-band text { fill: var(--cds-text-secondary); font-size: 13px; font-family: var(--mono); }
   .fa .lk-band { position: relative; min-height: 100px; margin-top: 18px; } .fa .lk-band svg { display: block; width: 100%; }
-  .fa .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--color-fg); white-space: nowrap; z-index: 2; }
+  .fa .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--color-fg); white-space: nowrap; z-index: 5; }
+  .fa .tip.is-pinned { border-color: var(--amber); }
+  .fa .tip-pin { margin-top: 4px; font-size: 11px; color: var(--amber); }
   .fa .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
   .fa .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
   .fa .kpis .card { padding: 14px 16px; }

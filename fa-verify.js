@@ -333,18 +333,44 @@
     });
     const tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
     const rule = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-axis)').style('display', 'none');
-    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+    const dotM = svg.append('circle').attr('r', 5.5).style('fill', 'var(--amber)').style('stroke', 'var(--color-panel)').attr('stroke-width', 2).style('display', 'none');
+    const dotN = svg.append('circle').attr('r', 5.5).style('fill', 'var(--color-fg-muted)').style('stroke', 'var(--color-panel)').attr('stroke-width', 2).style('display', 'none');
+    let pinnedDate = null;
+    const renderDay = (r, isPinned) => {
+      if (!r) { tip.hidden = true; tip.classList.remove('is-pinned'); rule.style('display', 'none'); dotM.style('display', 'none'); dotN.style('display', 'none'); return; }
+      rule.style('display', null).attr('x1', x(r.date)).attr('x2', x(r.date));
+      dotM.style('display', null).attr('cx', x(r.date)).attr('cy', y(r.mae_model));
+      dotN.style('display', null).attr('cx', x(r.date)).attr('cy', y(r.mae_naive));
+      const nodes = [
+        el('div', null, `${r.date}（${r.n} 檔）`),
+        el('div', null, `本系統誤差 ${pct2(r.mae_model)}`),
+        el('div', null, `猜昨收誤差 ${pct2(r.mae_naive)}`),
+        el('div', null, `整體偏差 ${spct2(r.bias)}`),
+      ];
+      if (r.floor_hit != null) nodes.push(el('div', null, `90% 底價命中 ${pct(r.floor_hit)}`));
+      if (isPinned) nodes.push(el('div', 'tip-pin', '已點選鎖定（再點一下取消）'));
+      tip.replaceChildren(...nodes);
+      tip.firstChild.style.fontWeight = '700';
+      tip.classList.toggle('is-pinned', Boolean(isPinned));
+      tip.hidden = false;
+      const left = x(r.date) / W * box.clientWidth;
+      tip.style.left = `${Math.min(Math.max(0, left + 12), Math.max(0, box.clientWidth - tip.offsetWidth))}px`; tip.style.top = '8px';
+    };
+    const pickAt = (ev) => {
+      const [mx] = d3.pointer(ev, svg.node());
+      return v.reduce((a, b) => (Math.abs(x(b.date) - mx) < Math.abs(x(a.date) - mx) ? b : a));
+    };
+    svg.append('rect').attr('class', 'chart-hit').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
       .on('pointermove', (ev) => {
-        const [mx] = d3.pointer(ev);
-        const r = v.reduce((a, b) => (Math.abs(x(b.date) - mx) < Math.abs(x(a.date) - mx) ? b : a));
-        rule.style('display', null).attr('x1', x(r.date)).attr('x2', x(r.date));
-        tip.replaceChildren(el('div', null, r.date), el('div', null, `本系統 ${pct2(r.mae_model)}`), el('div', null, `猜昨收 ${pct2(r.mae_naive)}`), el('div', null, `偏差 ${spct2(r.bias)}`));
-        tip.firstChild.style.fontWeight = '700';
-        tip.hidden = false;
-        const left = x(r.date) / W * box.clientWidth;
-        tip.style.left = `${Math.min(Math.max(0, left + 12), box.clientWidth - tip.offsetWidth)}px`; tip.style.top = '8px';
+        if (ev.pointerType === 'touch' || pinnedDate) return;
+        renderDay(pickAt(ev), false);
       })
-      .on('pointerleave', () => { tip.hidden = true; rule.style('display', 'none'); });
+      .on('click', (ev) => {
+        const r = pickAt(ev);
+        if (pinnedDate === r.date) { pinnedDate = null; renderDay(null, false); }
+        else { pinnedDate = r.date; renderDay(r, true); }
+      })
+      .on('pointerleave', () => { if (!pinnedDate) renderDay(null, false); });
   });
 
   dash.draw('vf_days', (tb) => {
