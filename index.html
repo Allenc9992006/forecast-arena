@@ -82,6 +82,21 @@
   .fa .badge { display: inline-block; font-size: 20px; font-weight: 700; padding: 4px 14px; border-radius: 8px; border: 1px solid currentColor; }
   .fa .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-top: 16px; }
   .fa .kv .v { font-family: var(--mono); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fa .live-quote { margin: 14px 0 16px; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--color-border-line); background: #0d141d; display: grid; gap: 8px; }
+  .fa .lq-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .fa .lq-head-l { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .fa .lq-badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--color-border-line); color: var(--color-fg-muted); }
+  .fa .lq-badge.is-live { color: var(--amber); border-color: rgba(245,165,36,.45); background: rgba(245,165,36,.08); }
+  .fa .lq-refresh { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--color-border-line); background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+  .fa .lq-refresh:hover { border-color: var(--amber); color: var(--color-fg); }
+  .fa .lq-refresh:disabled { opacity: .55; cursor: wait; }
+  .fa .lq-main { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .fa .lq-px { font-family: var(--mono); font-size: clamp(32px, 4.6vw, 44px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .fa .lq-px.is-book { font-size: clamp(20px, 3vw, 26px); }
+  .fa .lq-chg { font-family: var(--mono); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fa .lq-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--color-fg-muted); font-family: var(--mono); }
+  .fa .lq-cmp { font-size: 13px; color: var(--color-fg); }
+  .fa .lq-foot { font-size: 12px; color: var(--color-fg-muted); line-height: 1.5; }
 
   /* flow */
   .fa .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
@@ -251,7 +266,7 @@
       <p class="note" id="fav-unsaved" hidden>我的最愛沒有存成功，請再按一次</p>
     </section>
 
-    <section id="hero" class="hero" data-draw="hero" data-source="forecast open_pred daily_stats touch hold"></section>
+    <section id="hero" class="hero" data-draw="hero" data-source="forecast open_pred daily_stats touch hold quotes"></section>
 
     <section>
       <ol class="flow">
@@ -453,8 +468,8 @@
       <h2>★ 我的最愛監控</h2>
       <p class="sub">清單只存在這台裝置的瀏覽器，點一列切換到那檔股票</p>
       <div class="tw" style="margin-top: 12px"><table>
-        <thead><tr><th>股票</th><th>昨收</th><th>明日最可能開盤</th><th>明日 90% 底價</th><th>建議買點</th><th>下月看法</th><th>上漲機率</th><th>長期預估報酬</th><th></th></tr></thead>
-        <tbody data-draw="watch_body" data-source="favorites open_pred daily_stats forecast touch hold"></tbody>
+        <thead><tr><th>股票</th><th>目前股價</th><th>昨收</th><th>明日最可能開盤</th><th>明日 90% 底價</th><th>建議買點</th><th>下月看法</th><th>上漲機率</th><th>長期預估報酬</th><th></th></tr></thead>
+        <tbody data-draw="watch_body" data-source="favorites quotes open_pred daily_stats forecast touch hold"></tbody>
       </table></div>
     </section>
 

@@ -10,6 +10,15 @@
 
   const rows = (id) => { const d = dash.data(id); return d.status === 'ok' ? d.data : null; };
   const find = (id, t) => { const r = rows(id); return r && t ? r.find((x) => x.ticker === t) : null; };
+  const quoteOf = (t) => {
+    const d = dash.data('quotes');
+    if (d.status !== 'ok' || !d.data) return null;
+    const list = Array.isArray(d.data) ? d.data : d.data.rows;
+    if (!Array.isArray(list)) return null;
+    const code = String(t).split('.')[0];
+    return list.find((x) => x.ticker === t || x.code === code) || null;
+  };
+  const spx = (v) => (v == null || !isFinite(v) ? '—' : `${v > 0 ? '+' : v < 0 ? '-' : ''}${px(Math.abs(v))}`);
   const favs = () => (rows('favorites') || []).map((r) => r.ticker || r.id).filter(Boolean);
   window.faTicker = window.faTicker || null;
   window.faQuery = window.faQuery || '';
@@ -130,6 +139,70 @@
       star.onclick = () => toggleFav(t);
       nm.append(star);
       L.append(nm);
+
+      // current stock price block
+      const q = quoteOf(t);
+      const qd = dash.data('quotes');
+      const lq = el('div', 'live-quote');
+      const lqh = el('div', 'lq-head'), lqhl = el('div', 'lq-head-l');
+      lqhl.append(el('span', 'lbl', '目前股價'));
+      const basisMap = {
+        trade: ['最新成交快照', 'is-live'],
+        bid_ask: ['最佳委買賣', 'is-live'],
+        official_close: ['最新官方收盤', ''],
+        prev_close: ['參考價／前收', ''],
+      };
+      const bInfo = q && basisMap[q.price_basis] ? basisMap[q.price_basis] : (qd.status === 'loading' ? ['載入中…', ''] : ['歷史快照', '']);
+      lqhl.append(el('span', 'lq-badge ' + bInfo[1], bInfo[0]));
+      const refBtn = el('button', 'lq-refresh', '↻ 重新整理');
+      refBtn.type = 'button';
+      refBtn.onclick = async () => {
+        refBtn.disabled = true; refBtn.textContent = '更新中…';
+        await (dash.reload ? dash.reload('quotes') : Promise.resolve());
+        refBtn.disabled = false; refBtn.textContent = '↻ 重新整理';
+      };
+      lqh.append(lqhl, refBtn);
+      lq.append(lqh);
+
+      const lqm = el('div', 'lq-main');
+      if (q && q.price != null) {
+        const cls = q.change_pct != null ? dirCls(q.change_pct) : 'flat';
+        lqm.append(mark(el('div', 'lq-px ' + cls, px(q.price)), 'quotes', 'price', w));
+        if (q.change != null && q.change_pct != null) {
+          const arrow = q.change > 0 ? '▲ ' : q.change < 0 ? '▼ ' : '';
+          lqm.append(mark(el('div', 'lq-chg ' + cls, `${arrow}${spx(q.change)} (${spct2(q.change_pct)})`), 'quotes', 'change_pct', w));
+        }
+      } else if (q && (q.bid != null || q.ask != null)) {
+        lqm.append(el('div', 'lq-px is-book', `委買 ${px(q.bid)} / 委賣 ${px(q.ask)}`));
+        if (q.bid != null && q.ask != null && q.prev_close) {
+          const mid = (q.bid + q.ask) / 2, pct = mid / q.prev_close - 1;
+          lqm.append(el('div', 'lq-chg ' + dirCls(pct), `中價約 ${px(mid)} (${spct2(pct)})`));
+        }
+      } else {
+        lqm.append(mark(el('div', 'lq-px', px(f.close)), 'forecast', 'close', w));
+      }
+      lq.append(lqm);
+
+      if (q) {
+        const meta = el('div', 'lq-meta');
+        if (q.open != null) meta.append(el('span', null, `開 ${px(q.open)}`));
+        if (q.high != null) meta.append(el('span', null, `高 ${px(q.high)}`));
+        if (q.low != null) meta.append(el('span', null, `低 ${px(q.low)}`));
+        if (q.prev_close != null) meta.append(el('span', null, `昨收 ${px(q.prev_close)}`));
+        if (q.volume_lots != null) meta.append(el('span', null, `量 ${d3.format(',')(q.volume_lots)} 張`));
+        if (meta.childNodes.length) lq.append(meta);
+        if (o && o.open_date === q.quote_date) {
+          const cmp = [];
+          if (q.open != null && o.pred_open != null) cmp.push(`今日開盤 ${px(q.open)} vs 預測 ${px(o.pred_open)}（誤差 ${spct2(o.pred_open / q.open - 1)}）`);
+          if (q.price != null && tc && tc.floor_price != null) cmp.push(`現價距 90% 底價 ${spct(q.price / tc.floor_price - 1)}`);
+          if (cmp.length) lq.append(el('div', 'lq-cmp', cmp.join(' · ')));
+        }
+        const tsTxt = [q.quote_date, q.quote_time].filter(Boolean).join(' ');
+        lq.append(el('div', 'lq-foot', `報價時間：${tsTxt || '—'}（台北時間）· 來源：${q.source || '官方行情'} · 非可執行報價`));
+      } else {
+        lq.append(el('div', 'lq-foot', `尚未取得行情快照，暫以預測基準收盤價（${f.as_of}）顯示`));
+      }
+      L.append(lq);
       if (o && tc) {
         L.append(el('div', 'lbl', `明日 90% 信心價：${tc.open_date} 收盤不會低於`));
         const big = mark(el('div', 'big'), 'touch', 'floor_price', w);
@@ -543,13 +616,22 @@
   dash.draw('watch_body', (tb) => {
     const list = favs();
     tb.replaceChildren();
-    if (!list.length) { const tr = el('tr'), td = el('td', 'sub', '還沒有最愛，查詢一檔股票後按 ☆ 加入'); td.colSpan = 9; tr.append(td); tb.append(tr); return; }
+    if (!list.length) { const tr = el('tr'), td = el('td', 'sub', '還沒有最愛，查詢一檔股票後按 ☆ 加入'); td.colSpan = 10; tr.append(td); tb.append(tr); return; }
     list.forEach((t) => {
-      const o = find('open_pred', t), ds = find('daily_stats', t), tc = find('touch', t), hd = find('hold', t), w = `ticker=${enc(t)}`;
+      const q = quoteOf(t), o = find('open_pred', t), ds = find('daily_stats', t), tc = find('touch', t), hd = find('hold', t), w = `ticker=${enc(t)}`;
       const tr = el('tr', 'clickable');
       tr.onclick = () => { select(t); toHero(); };
       const cell = (ok, txt, cls, src, field) => ok ? mark(el('td', 'num ' + (cls || ''), txt), src, field, w) : el('td', 'num', '—');
+      const qCell = () => {
+        if (q && q.price != null) {
+          const txt = q.change_pct != null ? `${px(q.price)} (${spct(q.change_pct)})` : px(q.price);
+          return mark(el('td', 'num ' + (q.change_pct != null ? dirCls(q.change_pct) : ''), txt), 'quotes', 'price', w);
+        }
+        if (q && (q.bid != null || q.ask != null)) return el('td', 'num', `${px(q.bid)}/${px(q.ask)}`);
+        return el('td', 'num', '—');
+      };
       tr.append(el('td', null, nameOf(t)),
+        qCell(),
         cell(o, o && px(o.last_close), '', 'open_pred', 'last_close'),
         cell(o, o && px(o.pred_open), o && dirCls(o.pred_gap), 'open_pred', 'pred_open'),
         cell(tc, tc && px(tc.floor_price), '', 'touch', 'floor_price'),

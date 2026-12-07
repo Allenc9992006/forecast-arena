@@ -25,6 +25,10 @@
    "kind": "file",
    "file": "data/financials.json"
   },
+  "quotes": {
+   "kind": "file",
+   "file": "data/quotes.json"
+  },
   "validation_report": {
    "kind": "file",
    "file": "data/validation/latest_report.json"

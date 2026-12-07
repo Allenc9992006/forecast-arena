@@ -1,0 +1,72 @@
+name: Update stock quotes
+
+on:
+  schedule:
+    # Intraday and post-close snapshots on Taiwan trading days (Mon-Fri):
+    # 09:15, 10:00, 11:00, 12:00, 13:00, 13:45, 15:20 Asia/Taipei
+    - cron: "15 1 * * 1-5"
+    - cron: "0 2,3,4,5 * * 1-5"
+    - cron: "45 5 * * 1-5"
+    - cron: "20 7 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: update-quotes
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Fetch official stock quotes
+        run: python scripts/fetch_quotes.py
+
+      - name: Commit updated quotes when changed
+        run: |
+          if git diff --quiet -- data/quotes.json; then
+            echo "Stock quotes are unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/quotes.json
+          git commit -m "Update stock quotes snapshot"
+          git push
+
+      - name: Open monitoring issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DAY="$(date -u +%F)"
+          TITLE="[Monitoring] Update stock quotes failed ($DAY)"
+          if gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq 'length' | grep -qv '^0$'; then
+            echo "Monitoring issue already open for $DAY."
+            exit 0
+          fi
+          gh issue create \
+            --title "$TITLE" \
+            --body "$(cat <<EOF
+          Scheduled quotes workflow **Update stock quotes** failed.
+
+          - Workflow: ${{ github.workflow }}
+          - Event: ${{ github.event_name }}
+          - Run URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          - Commit: ${{ github.sha }}
+          - UTC Time: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+          EOF
+          )"

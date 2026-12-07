@@ -14,6 +14,7 @@
   const draws = new Map();    // name -> fn | {mount, update, unmount}
   const dataHooks = [];
   const stores = {};          // collection path -> dataset id
+  const files = {};           // dataset id -> file path
   let version = 0;
   const calcCache = {};       // id -> {v, res}
 
@@ -74,6 +75,15 @@
     calc(id, spec) { calcs[id] = { inputs: spec.inputs || [], fn: spec.fn }; },
     draw(name, def) { if (def !== undefined) draws.set(name, def); schedule(name); },
     onData(fn) { dataHooks.push(fn); },
+    reload(id) {
+      const file = files[id];
+      if (!file) return Promise.resolve(false);
+      const sep = file.includes('?') ? '&' : '?';
+      return fetch(file + sep + 't=' + Date.now(), { cache: 'no-store' })
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then((rows) => { state[id] = { status: 'ok', data: rows }; changed(); return true; })
+        .catch((e) => { console.error('[reload ' + id + ']', e); return false; });
+    },
     params() { return {}; },
     loader() {},
   };
@@ -159,6 +169,7 @@
             .catch(() => refreshStore(d.path));
         } else refreshStore(d.path);
       } else {
+        files[id] = d.file;
         state[id] = { status: 'loading', data: null };
         fetch(d.file, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
           .then((rows) => { state[id] = { status: 'ok', data: rows }; changed(); })
