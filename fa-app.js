@@ -129,6 +129,9 @@
       }
       const o = find('open_pred', t), ds = find('daily_stats', t), tc = find('touch', t), hd = find('hold', t);
       const ts = rows('touch_summary'), S = ts && ts.length ? ts[0] : null, w = `ticker=${enc(t)}`;
+      const dpRows = rows('daily_path') || [];
+      const dpDay1 = o ? dpRows.find((x) => x.ticker === t && (String(x.date) === String(o.open_date) || Number(x.h) === 1)) : null;
+      const predClose50 = dpDay1 ? num(dpDay1.p50) : NaN;
 
       const L = el('div', 'card');
       const nm = el('div', 'hero-name');
@@ -143,11 +146,13 @@
       // current stock price block
       const q = quoteOf(t);
       const qd = dash.data('quotes');
+      const isSameDay = Boolean(q && o && q.quote_date && o.open_date && q.quote_date === o.open_date);
+      const isClosedToday = Boolean(isSameDay && q.price != null && (q.price_basis === 'official_close' || (q.quote_time && q.quote_time >= '13:30:00')));
       const lq = el('div', 'live-quote');
       const lqh = el('div', 'lq-head'), lqhl = el('div', 'lq-head-l');
-      lqhl.append(el('span', 'lbl', '目前股價'));
+      lqhl.append(el('span', 'lbl', isClosedToday ? `今日收盤價（${q.quote_date}）` : '目前股價'));
       const basisMap = {
-        trade: ['最新成交快照', 'is-live'],
+        trade: [isClosedToday ? '當日收盤成交' : '最新成交快照', 'is-live'],
         bid_ask: ['最佳委買賣', 'is-live'],
         official_close: ['最新官方收盤', ''],
         prev_close: ['參考價／前收', ''],
@@ -191,11 +196,46 @@
         if (q.prev_close != null) meta.append(el('span', null, `昨收 ${px(q.prev_close)}`));
         if (q.volume_lots != null) meta.append(el('span', null, `量 ${d3.format(',')(q.volume_lots)} 張`));
         if (meta.childNodes.length) lq.append(meta);
-        if (o && o.open_date === q.quote_date) {
-          const cmp = [];
-          if (q.open != null && o.pred_open != null) cmp.push(`今日開盤 ${px(q.open)} vs 預測 ${px(o.pred_open)}（誤差 ${spct2(o.pred_open / q.open - 1)}）`);
-          if (q.price != null && tc && tc.floor_price != null) cmp.push(`現價距 90% 底價 ${spct(q.price / tc.floor_price - 1)}`);
-          if (cmp.length) lq.append(el('div', 'lq-cmp', cmp.join(' · ')));
+        if (isSameDay) {
+          const cmpBox = el('div', 'lq-cmp-box');
+          cmpBox.append(el('div', 'lq-cmp-title', `上交易日（${o.as_of}）預測 vs 今日（${q.quote_date}）${isClosedToday ? '實際收盤' : '盤中實際'}對照`));
+          const tbl = el('table', 'lq-tbl');
+          const thead = el('thead'), htr = el('tr');
+          ['比較項目', '昨日預測', isClosedToday ? '今日實際' : '目前實際', '差距（實際 − 預測）'].forEach((h) => htr.append(el('th', null, h)));
+          thead.append(htr);
+          const tb = el('tbody');
+          const addCmpRow = (label, predVal, actVal, tagTxt, tagCls) => {
+            if (predVal == null || !isFinite(predVal)) return;
+            const tr = el('tr');
+            tr.append(el('td', null, label), el('td', 'num', px(predVal)), el('td', 'num', actVal != null && isFinite(actVal) ? px(actVal) : '—'));
+            const diffTd = el('td', 'num');
+            if (actVal != null && isFinite(actVal)) {
+              const diff = actVal - predVal, pctDiff = actVal / predVal - 1;
+              diffTd.className = 'num ' + dirCls(pctDiff);
+              diffTd.append(document.createTextNode(`${spx(diff)} (${spct2(pctDiff)})`));
+              if (tagTxt) diffTd.append(el('span', 'lq-tag ' + (tagCls || ''), tagTxt));
+            } else {
+              diffTd.textContent = '—';
+            }
+            tr.append(diffTd);
+            tb.append(tr);
+          };
+          if (isFinite(predClose50)) {
+            addCmpRow(isClosedToday ? '收盤價（中位數）' : '收盤預測（中位數）', predClose50, q.price, null, null);
+          }
+          if (tc && tc.floor_price != null) {
+            const held = q.price != null ? q.price >= tc.floor_price : null;
+            addCmpRow('90% 收盤底價', tc.floor_price, q.price, held == null ? null : (held ? '守住底價' : '跌破底價'), held ? 'ok' : 'warn');
+          }
+          if (o.pred_open != null) {
+            const openHit = q.open != null ? Math.abs(o.pred_open / q.open - 1) <= 0.01 : null;
+            addCmpRow('開盤價', o.pred_open, q.open, openHit == null ? null : (openHit ? '命中 ±1%' : '偏離 >1%'), openHit ? 'ok' : 'warn');
+          }
+          if (tb.childNodes.length) {
+            tbl.append(thead, tb);
+            cmpBox.append(tbl);
+            lq.append(cmpBox);
+          }
         }
         const tsTxt = [q.quote_date, q.quote_time].filter(Boolean).join(' ');
         lq.append(el('div', 'lq-foot', `報價時間：${tsTxt || '—'}（台北時間）· 來源：${q.source || '官方行情'} · 非可執行報價`));
@@ -204,7 +244,7 @@
       }
       L.append(lq);
       if (o && tc) {
-        L.append(el('div', 'lbl', `明日 90% 信心價：${tc.open_date} 收盤不會低於`));
+        L.append(el('div', 'lbl', isSameDay ? `今日 90% 信心底價：${tc.open_date} 收盤不會低於（由 ${o.as_of} 預測）` : `明日 90% 信心價：${tc.open_date} 收盤不會低於`));
         const big = mark(el('div', 'big'), 'touch', 'floor_price', w);
         L.append(big);
         countTo(big, tc.floor_price, px);
@@ -214,9 +254,9 @@
         L.append(el('div', 'kpi-note', `這檔過去一年命中 ${tc.floor_rate_1y != null ? pct(tc.floor_rate_1y) : '—'}` + (tc.floor_ok ? '' : '，近期波動偏大請保守看待')));
         const kv = el('div', 'kv');
         kv.append(
-          kvCell(`最可能開盤（${o.open_date}）`, mark(el('div', 'v ' + dirCls(o.pred_gap), px(o.pred_open)), 'open_pred', 'pred_open', w), spct2(o.pred_gap), dirCls(o.pred_gap)),
+          kvCell(isSameDay ? `預測今日開盤（${o.open_date}）` : `最可能開盤（${o.open_date}）`, mark(el('div', 'v ' + dirCls(o.pred_gap), px(o.pred_open)), 'open_pred', 'pred_open', w), spct2(o.pred_gap), dirCls(o.pred_gap)),
           kvCell('建議買點', mark(el('div', 'v', px(tc.buy70_price)), 'touch', 'buy70_price', w), `約 7 成機率買到，比昨收 ${spct(tc.buy70_price / o.last_close - 1)}`),
-          kvCell(`昨收（${o.as_of}）`, mark(el('div', 'v', px(o.last_close)), 'open_pred', 'last_close', w)),
+          kvCell(`前交易日收盤（${o.as_of}）`, mark(el('div', 'v', px(o.last_close)), 'open_pred', 'last_close', w)),
         );
         L.append(kv);
       } else {

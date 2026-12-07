@@ -96,6 +96,17 @@
   .fa .lq-chg { font-family: var(--mono); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .fa .lq-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--color-fg-muted); font-family: var(--mono); }
   .fa .lq-cmp { font-size: 13px; color: var(--color-fg); }
+  .fa .lq-cmp-box { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--color-border-line); display: grid; gap: 6px; overflow-x: auto; }
+  .fa .lq-cmp-title { font-size: 12px; font-weight: 600; color: var(--color-fg-muted); }
+  .fa .lq-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .fa .lq-tbl th, .fa .lq-tbl td { padding: 5px 6px; border-bottom: 1px solid rgba(255,255,255,.06); text-align: right; white-space: nowrap; }
+  .fa .lq-tbl th:first-child, .fa .lq-tbl td:first-child { text-align: left; padding-left: 0; }
+  .fa .lq-tbl td:last-child, .fa .lq-tbl th:last-child { padding-right: 0; }
+  .fa .lq-tbl th { font-size: 12px; font-weight: 500; color: var(--color-fg-muted); }
+  .fa .lq-tbl tr:last-child td { border-bottom: 0; }
+  .fa .lq-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 600; font-family: var(--sans); }
+  .fa .lq-tag.ok { color: var(--ok); border: 1px solid rgba(46,204,113,.45); background: rgba(46,204,113,.08); }
+  .fa .lq-tag.warn { color: var(--amber); border: 1px solid rgba(245,165,36,.45); background: rgba(245,165,36,.08); }
   .fa .lq-foot { font-size: 12px; color: var(--color-fg-muted); line-height: 1.5; }
 
   /* flow */
@@ -266,7 +277,7 @@
       <p class="note" id="fav-unsaved" hidden>我的最愛沒有存成功，請再按一次</p>
     </section>
 
-    <section id="hero" class="hero" data-draw="hero" data-source="forecast open_pred daily_stats touch hold quotes"></section>
+    <section id="hero" class="hero" data-draw="hero" data-source="forecast open_pred daily_stats touch hold quotes daily_path"></section>
 
     <section>
       <ol class="flow">
