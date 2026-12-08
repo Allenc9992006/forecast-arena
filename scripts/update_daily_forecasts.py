@@ -169,9 +169,16 @@ def fetch_global_markets(prev_rows: list[dict]) -> list[dict]:
     return result
 
 
-def fetch_taiwan_closes() -> tuple[str | None, dict[str, float], str]:
-    """Return (latest_close_date, close_by_code, source_label)."""
+def fetch_taiwan_closes(market_by_code: dict[str, str]) -> tuple[str | None, dict[str, float], str]:
+    """Return (latest_close_date, close_by_code, source_label).
+
+    Merges TWSE/TPEx OpenAPI with post-close data/quotes.json (TWSE MIS) per date
+    and requires BOTH TWSE (>= 700 stocks) and TPEx (>= 500 stocks) close coverage
+    for the same trading date before rolling, avoiding partial rolls when one
+    exchange publishes its OpenAPI file hours before the other.
+    """
     openapi_by_date: dict[str, dict[str, float]] = {}
+    openapi_markets_by_date: dict[str, set[str]] = {}
 
     for market_name, url, code_key, close_key in (
         ("TWSE", TWSE_OPENAPI_URL, "Code", "ClosingPrice"),
@@ -187,14 +194,20 @@ def fetch_taiwan_closes() -> tuple[str | None, dict[str, float], str]:
                 c = num(r.get(close_key))
                 if d_iso and code and c is not None:
                     openapi_by_date.setdefault(d_iso, {})[code] = c
+                    openapi_markets_by_date.setdefault(d_iso, set()).add(market_name)
         except Exception:
             pass
 
-    best_openapi_date = max(openapi_by_date.keys()) if openapi_by_date else None
-    openapi_closes = openapi_by_date.get(best_openapi_date, {}) if best_openapi_date else {}
-
-    # Inspect data/quotes.json for completed same-day close (time >= 13:30 or official_close)
+    # Inspect data/quotes.json for completed same-day closes
     quotes_doc = load_json(QUOTES_PATH, {})
+    gen_tpe = None
+    raw_gen = quotes_doc.get("generated_at")
+    if raw_gen:
+        try:
+            gen_tpe = datetime.fromisoformat(str(raw_gen).replace("Z", "+00:00")).astimezone(TZ_TAIPEI)
+        except ValueError:
+            gen_tpe = None
+
     quotes_by_date: dict[str, dict[str, float]] = {}
     for r in quotes_doc.get("rows") or []:
         d_iso = str(r.get("quote_date") or "").strip()
@@ -202,24 +215,35 @@ def fetch_taiwan_closes() -> tuple[str | None, dict[str, float], str]:
         c = num(r.get("price"))
         q_time = str(r.get("quote_time") or "")
         basis = str(r.get("price_basis") or "")
-        if d_iso and code and c is not None and (basis == "official_close" or q_time >= "13:30:00"):
+        if not (d_iso and code and c is not None):
+            continue
+        snapshot_after_close = False
+        if gen_tpe is not None:
+            gen_date = gen_tpe.strftime("%Y-%m-%d")
+            snapshot_after_close = (gen_date > d_iso) or (
+                gen_date == d_iso and gen_tpe.strftime("%H:%M") >= "13:35"
+            )
+        if basis == "official_close" or q_time >= "13:30:00" or snapshot_after_close:
             quotes_by_date.setdefault(d_iso, {})[code] = c
 
-    best_quotes_date = None
-    for d_iso in sorted(quotes_by_date.keys(), reverse=True):
-        if len(quotes_by_date[d_iso]) >= 500:
-            best_quotes_date = d_iso
-            break
+    candidate_dates = sorted(set(openapi_by_date.keys()) | set(quotes_by_date.keys()), reverse=True)
+    for d_iso in candidate_dates:
+        q_closes = quotes_by_date.get(d_iso, {})
+        o_closes = openapi_by_date.get(d_iso, {})
+        merged = dict(q_closes)
+        merged.update(o_closes)
+        twse_cnt = sum(1 for code in merged if market_by_code.get(code) == "TWSE")
+        tpex_cnt = sum(1 for code in merged if market_by_code.get(code) == "TPEx")
+        if twse_cnt >= 700 and tpex_cnt >= 500:
+            omkts = openapi_markets_by_date.get(d_iso, set())
+            if {"TWSE", "TPEx"}.issubset(omkts):
+                src = "TWSE/TPEx OpenAPI"
+            elif omkts and q_closes:
+                src = f"TWSE MIS 收盤快照 + {'/'.join(sorted(omkts))} OpenAPI"
+            else:
+                src = "TWSE MIS 收盤快照（quotes.json）"
+            return d_iso, merged, src
 
-    # Pick the newest completed close date; merge OpenAPI on top of quotes.json when same date
-    if best_openapi_date and (not best_quotes_date or best_openapi_date >= best_quotes_date):
-        merged = dict(quotes_by_date.get(best_openapi_date, {}))
-        merged.update(openapi_closes)
-        return best_openapi_date, merged, "TWSE/TPEx OpenAPI"
-    if best_quotes_date:
-        merged = dict(quotes_by_date[best_quotes_date])
-        merged.update(openapi_by_date.get(best_quotes_date, {}))
-        return best_quotes_date, merged, "TWSE MIS 收盤快照（quotes.json）"
     return None, {}, "none"
 
 
@@ -250,14 +274,19 @@ def main() -> None:
     write_json(MARKET_PATH, market_rows)
 
     # 2) Check for newer completed Taiwan close
-    tw_date, tw_closes, tw_source = fetch_taiwan_closes()
+    market_by_code = {
+        str(r.get("code") or "").strip(): str(r.get("market") or "").strip()
+        for r in forecast
+        if isinstance(r, dict) and r.get("code")
+    }
+    tw_date, tw_closes, tw_source = fetch_taiwan_closes(market_by_code)
     rolled = False
     lam = float(params.get("sigma_ewma_lambda", 62.0 / 63.0))
     horizons = params["daily_path_horizons"]
 
     stats_by_tk = {r["ticker"]: r for r in daily_stats if isinstance(r, dict) and r.get("ticker")}
 
-    if tw_date and tw_date > cur_as_of and len(tw_closes) >= 500:
+    if tw_date and tw_date > cur_as_of:
         rolled = True
         new_as_of = tw_date
         future_dates = next_tw_trading_days(new_as_of, 21)
