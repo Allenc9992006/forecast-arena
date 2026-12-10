@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-09T07:52:22.973593+00:00",
-  "validated_market_date": "2026-12-09",
+  "generated_at": "2026-12-10T07:54:40.824253+00:00",
+  "validated_market_date": "2026-12-10",
   "new_observations": 4,
   "scope": "configured favorite_codes",
   "favorite_codes_configured": [
@@ -11,34 +11,34 @@
   ],
   "definition": "absolute prediction error <= 1.00%",
   "rolling": {
-    "observations": 12,
-    "days": 3,
+    "observations": 16,
+    "days": 4,
     "hit_rate": 0.25,
-    "mae": 0.027601751618992892,
-    "bias": 0.0010861102441774018
+    "mae": 0.026777347311205922,
+    "bias": -0.0049849774505958885
   },
   "latest_day": {
     "observations": 4,
     "days": 1,
-    "hit_rate": 0.0,
-    "mae": 0.02573897081839918,
-    "bias": -0.0008496514793009668
+    "hit_rate": 0.25,
+    "mae": 0.02430413438784501,
+    "bias": -0.02319824053491576
   },
   "close_rolling": {
-    "observations": 12,
-    "days": 3,
+    "observations": 16,
+    "days": 4,
     "hit_1pct_rate": 0.5,
-    "mae": 0.03169156499367456,
-    "bias": -0.025940724770842843,
-    "in_band80_rate": 0.75,
-    "floor_held_rate": 0.75
+    "mae": 0.027313338844344066,
+    "bias": -0.01755535344122853,
+    "in_band80_rate": 0.8125,
+    "floor_held_rate": 0.8125
   },
   "close_latest_day": {
     "observations": 4,
     "days": 1,
-    "hit_1pct_rate": 0.75,
-    "mae": 0.009799969254435353,
-    "bias": 0.007452551414059788,
+    "hit_1pct_rate": 0.5,
+    "mae": 0.0141786603963526,
+    "bias": 0.00760076054761441,
     "in_band80_rate": 1.0,
     "floor_held_rate": 1.0
   },
@@ -52,9 +52,9 @@
     "status": "matched",
     "quote_source_used": "TWSE MIS official exchange quote",
     "prediction_open_dates": [
-      "2026-12-09"
+      "2026-12-10"
     ],
-    "latest_market_date": "2026-12-09",
+    "latest_market_date": "2026-12-10",
     "configured_codes_found": [
       "2330",
       "2449",
