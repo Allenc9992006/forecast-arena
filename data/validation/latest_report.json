@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-10T07:54:40.824253+00:00",
-  "validated_market_date": "2026-12-10",
+  "generated_at": "2026-12-11T07:52:01.515413+00:00",
+  "validated_market_date": "2026-12-11",
   "new_observations": 4,
   "scope": "configured favorite_codes",
   "favorite_codes_configured": [
@@ -11,36 +11,36 @@
   ],
   "definition": "absolute prediction error <= 1.00%",
   "rolling": {
-    "observations": 16,
-    "days": 4,
-    "hit_rate": 0.25,
-    "mae": 0.026777347311205922,
-    "bias": -0.0049849774505958885
+    "observations": 20,
+    "days": 5,
+    "hit_rate": 0.2,
+    "mae": 0.027934472472120137,
+    "bias": -0.00180642788922592
   },
   "latest_day": {
     "observations": 4,
     "days": 1,
-    "hit_rate": 0.25,
-    "mae": 0.02430413438784501,
-    "bias": -0.02319824053491576
+    "hit_rate": 0.0,
+    "mae": 0.032562973115776994,
+    "bias": 0.010907770356253954
   },
   "close_rolling": {
-    "observations": 16,
-    "days": 4,
-    "hit_1pct_rate": 0.5,
-    "mae": 0.027313338844344066,
-    "bias": -0.01755535344122853,
-    "in_band80_rate": 0.8125,
-    "floor_held_rate": 0.8125
+    "observations": 20,
+    "days": 5,
+    "hit_1pct_rate": 0.4,
+    "mae": 0.038664177093749225,
+    "bias": -0.030857788771256795,
+    "in_band80_rate": 0.65,
+    "floor_held_rate": 0.8
   },
   "close_latest_day": {
     "observations": 4,
     "days": 1,
-    "hit_1pct_rate": 0.5,
-    "mae": 0.0141786603963526,
-    "bias": 0.00760076054761441,
-    "in_band80_rate": 1.0,
-    "floor_held_rate": 1.0
+    "hit_1pct_rate": 0.0,
+    "mae": 0.08406753009136986,
+    "bias": -0.08406753009136986,
+    "in_band80_rate": 0.0,
+    "floor_held_rate": 0.75
   },
   "publication_gate": {
     "target_hit_rate": 0.8,
@@ -52,9 +52,9 @@
     "status": "matched",
     "quote_source_used": "TWSE MIS official exchange quote",
     "prediction_open_dates": [
-      "2026-12-10"
+      "2026-12-11"
     ],
-    "latest_market_date": "2026-12-10",
+    "latest_market_date": "2026-12-11",
     "configured_codes_found": [
       "2330",
       "2449",
