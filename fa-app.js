@@ -466,7 +466,8 @@
     // 即時驗證：與 Section 6 校正建議同一樣本（自選檔），跳空超過 10.5% 的不算。
     const ev = rows('open_eval'), vc = rows('validation_config');
     if (ev && ev.length) {
-      const favCodes = ((vc && vc[0] && vc[0].favorite_codes) || []).map((c) => String(c).trim()).filter(Boolean);
+      // validation_config.json 是單一物件而非列陣列，兩種形狀都接受。
+      const favCodes = (((Array.isArray(vc) ? vc[0] : vc) || {}).favorite_codes || []).map((c) => String(c).trim()).filter(Boolean);
       const favSet = new Set(favCodes);
       const scoped = favSet.size ? ev.filter((r) => favSet.has(String(r.ticker || '').split('.')[0])) : ev;
       const v = scoped.filter((r) => !r.outlier);
