@@ -48,27 +48,40 @@
 
   dash.calc('open_eval_daily', {
     title: '每天的開盤預測誤差摘要',
-    description: '每個交易日全部股票的平均誤差、偏差、方向命中與底價命中率，跳空超過 10.5% 的（多半是除權息）不算',
-    inputs: ['open_eval'],
-    fn: (open_eval) => d3.rollups(open_eval, (all) => {
+    description: '每個交易日全部股票的平均誤差、偏差、方向命中與底價命中率，跳空超過 10.5% 的（多半是除權息）不算；每列標示母體，全市場日與自選日分開',
+    inputs: ['open_eval', 'validation_config'],
+    fn: (open_eval, validation_config) => {
+      const favSet = new Set(((validation_config && validation_config[0] && validation_config[0].favorite_codes) || []).map((c) => String(c).trim()));
+      const codeOf = (t) => String(t || '').split('.')[0];
+      return d3.rollups(open_eval, (all) => {
       const v = all.filter((r) => !r.outlier), fv = v.filter((r) => r.floor_hit != null), bv = v.filter((r) => r.buy70_fill != null);
+      const fav_n = v.filter((r) => favSet.has(codeOf(r.ticker))).length;
+      // 母體標示：全數為自選檔才算自選日，否則為全市場日（例如 12-07 上線日回填全市場）。
+      const scope = favSet.size && fav_n === v.length ? 'favorites' : 'all';
       return {
-        n: v.length, excluded: all.length - v.length,
+        n: v.length, fav_n, scope, scope_label: scope === 'favorites' ? `自選 ${fav_n} 檔` : '全市場', excluded: all.length - v.length,
         mae_model: d3.mean(v, (r) => r.abs_err), mae_naive: d3.mean(v, (r) => r.naive_abs),
         bias: d3.mean(v, (r) => r.pred_gap - r.actual_gap), dir_hit: d3.mean(v, (r) => r.dir_hit),
         in05: d3.mean(v, (r) => (r.abs_err <= 0.005 ? 1 : 0)), in1: d3.mean(v, (r) => (r.abs_err <= 0.01 ? 1 : 0)),
         mkt_pred_gap: d3.median(v, (r) => r.pred_gap), mkt_actual_gap: d3.median(v, (r) => r.actual_gap),
         floor_hit: fv.length ? d3.mean(fv, (r) => r.floor_hit) : null, buy70_fill: bv.length ? d3.mean(bv, (r) => r.buy70_fill) : null,
       };
-    }, (r) => r.date).map(([date, s]) => ({ date, ...s })).filter((r) => r.n > 0).sort((a, b) => (a.date < b.date ? -1 : 1)),
+    }, (r) => r.date).map(([date, s]) => ({ date, ...s })).filter((r) => r.n > 0).sort((a, b) => (a.date < b.date ? -1 : 1));
+    },
   });
 
   dash.calc('open_fix', {
     title: '開盤模型的校正建議',
-    description: '用所有已比對的資料，算出整體偏差、實際跳空對預測跳空的倍數（斜率）、校正後的誤差，以及誤差有多少來自大盤、多少來自個股',
-    inputs: ['open_eval'],
-    fn: (open_eval) => {
-      const v = open_eval.filter((r) => !r.outlier);
+    description: '只用自選檔的已比對資料，算出整體偏差、實際跳空對預測跳空的倍數（斜率）、校正後的誤差，以及誤差有多少來自大盤、多少來自個股；全市場日不參與校正，避免單日大樣本主導建議',
+    inputs: ['open_eval', 'validation_config'],
+    fn: (open_eval, validation_config) => {
+      const favCodes = ((validation_config && validation_config[0] && validation_config[0].favorite_codes) || []).map((c) => String(c).trim()).filter(Boolean);
+      const favSet = new Set(favCodes);
+      const codeOf = (t) => String(t || '').split('.')[0];
+      // 校正只用自選檔：每日表格的全市場日（如 12-07 上線日回填的 1944 筆）母體不同，
+      // 混進來會讓單日主導斜率。若設定檔未載入則退回全部樣本並標示。
+      const scoped = favSet.size ? open_eval.filter((r) => favSet.has(codeOf(r.ticker))) : open_eval;
+      const v = scoped.filter((r) => !r.outlier);
       if (!v.length) return [];
       const x = v.map((r) => r.pred_gap), y = v.map((r) => r.actual_gap), mx = d3.mean(x), my = d3.mean(y);
       const sxx = d3.sum(x, (xi) => (xi - mx) ** 2), sxy = d3.sum(x, (xi, i) => (xi - mx) * (y[i] - my));
@@ -82,7 +95,8 @@
       });
       const fv = v.filter((r) => r.floor_hit != null);
       return [{
-        days: new Set(v.map((r) => r.date)).size, obs: v.length, excluded: open_eval.length - v.length,
+        days: new Set(v.map((r) => r.date)).size, obs: v.length, excluded: scoped.length - v.length,
+        fav_only: favSet.size > 0, fav_codes: favCodes, scope_label: favSet.size ? `自選 ${favCodes.join('、')}` : '全部樣本',
         mae_model: d3.mean(v, (r) => r.abs_err), mae_naive: d3.mean(v, (r) => r.naive_abs), bias, slope, intercept,
         mae_bias: d3.mean(v, (r) => Math.abs((1 + r.pred_gap - bias) * r.last_close / r.actual_open - 1)),
         mae_cal: d3.mean(v, (r) => Math.abs((1 + intercept + slope * r.pred_gap) * r.last_close / r.actual_open - 1)),
@@ -342,7 +356,7 @@
       dotM.style('display', null).attr('cx', x(r.date)).attr('cy', y(r.mae_model));
       dotN.style('display', null).attr('cx', x(r.date)).attr('cy', y(r.mae_naive));
       const nodes = [
-        el('div', null, `${r.date}（${r.n} 檔）`),
+        el('div', null, `${r.date}（${r.n} 檔${r.scope_label ? '・' + r.scope_label : ''}）`),
         el('div', null, `本系統誤差 ${pct2(r.mae_model)}`),
         el('div', null, `猜昨收誤差 ${pct2(r.mae_naive)}`),
         el('div', null, `整體偏差 ${spct2(r.bias)}`),
@@ -381,7 +395,9 @@
     [...d].reverse().forEach((r) => {
       const w = `date=${enc(r.date)}`, tr = el('tr');
       const c = (txt, f, cls) => mark(el('td', 'num ' + (cls || ''), txt), 'open_eval_daily', f, w);
-      tr.append(el('td', 'num', r.date), c(String(r.n), 'n'), c(pct2(r.mae_model), 'mae_model', r.mae_model <= r.mae_naive ? 'ok' : 'bad'), c(pct2(r.mae_naive), 'mae_naive'),
+      // 檔數欄標示母體：12-07 為全市場日，其餘為自選日，避免不同母體的數字被直接比較。
+      const nTxt = r.scope_label ? `${r.n}（${r.scope_label}）` : String(r.n);
+      tr.append(el('td', 'num', r.date), c(nTxt, 'n'), c(pct2(r.mae_model), 'mae_model', r.mae_model <= r.mae_naive ? 'ok' : 'bad'), c(pct2(r.mae_naive), 'mae_naive'),
         c(spct2(r.bias), 'bias'), c(pct(r.dir_hit), 'dir_hit'), c(pct(r.in05), 'in05'),
         r.floor_hit != null ? c(pct(r.floor_hit), 'floor_hit', r.floor_hit >= 0.9 ? 'ok' : 'warn') : el('td', 'num', '—'),
         r.buy70_fill != null ? c(pct(r.buy70_fill), 'buy70_fill', r.buy70_fill >= 0.7 ? 'ok' : 'warn') : el('td', 'num', '—'));
@@ -428,6 +444,7 @@
     const S = f[0], O = os && os.length ? os[0] : null;
     const n = (txt, field) => markRow0(el('b', 'num', txt), 'open_fix', field);
     const li = (...parts) => { const x = el('li'); x.append(...parts); ol.append(x); };
+    if (S.fav_only) li('校正建議只用', n(S.scope_label, 'scope_label'), '的比對計算；每日表格裡的全市場日數字不參與校正。');
     if (S.days < 20) li(el('span', 'warn', '樣本還少：'), '目前只有 ', n(String(S.days), 'days'), ' 個交易日、', n(d3.format(',')(S.obs), 'obs'), ' 筆比對，以下建議先觀察，累積 20 個交易日以上再改模型。');
     if (S.mae_model <= S.mae_naive) li('本系統平均誤差 ', n(pct2(S.mae_model), 'mae_model'), '，比「開盤 = 昨收」的 ', n(pct2(S.mae_naive), 'mae_naive'), ' 小，隔夜訊號有用，保留。');
     else li(el('span', 'bad', '本系統比直接猜昨收還差：'), '平均誤差 ', n(pct2(S.mae_model), 'mae_model'), '，猜昨收只有 ', n(pct2(S.mae_naive), 'mae_naive'), '。隔夜訊號放太大或方向錯，先照下面的倍數縮小預測跳空，若仍輸就暫停使用。');

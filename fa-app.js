@@ -449,13 +449,38 @@
     const s = rows('open_summary');
     if (!s || !s.length) { tb.replaceChildren(); return; }
     const S = s[0], wh = 'as_of=' + enc(S.as_of);
-    const row = (name, mae, f05, f1, kmae, k05, k1) => {
+    const row = (name, mae, f05, f1, marks) => {
       const tr = el('tr');
-      tr.append(el('td', null, name), mark(el('td', 'num', pct2(mae)), 'open_summary', kmae, wh), mark(el('td', 'num', pct(f05)), 'open_summary', k05, wh), mark(el('td', 'num', pct(f1)), 'open_summary', k1, wh));
+      const cell = (v, fmt, markField) => (markField ? mark(el('td', 'num', fmt(v)), 'open_summary', markField, wh) : el('td', 'num', fmt(v)));
+      tr.append(el('td', null, name), cell(mae, pct2, marks && marks[0]), cell(f05, pct, marks && marks[1]), cell(f1, pct, marks && marks[2]));
       return tr;
     };
-    tb.replaceChildren(row('本系統', S.mae_model, S.in05_model, S.in1_model, 'mae_model', 'in05_model', 'in1_model'),
-      row('直接猜開盤 = 昨收', S.mae_naive, S.in05_naive, S.in1_naive, 'mae_naive', 'in05_naive', 'in1_naive'));
+    const noteRow = (text) => { const tr = el('tr'), td = el('td', 'sub', text); td.colSpan = 4; tr.append(td); return tr; };
+    const fmtN = d3.format(',');
+    // 歷史回測與即時驗證的樣本、期間不同，並列對照但不可直接比較。
+    const kids = [
+      row('本系統（歷史回測）', S.mae_model, S.in05_model, S.in1_model, ['mae_model', 'in05_model', 'in1_model']),
+      row('直接猜開盤 = 昨收（歷史回測）', S.mae_naive, S.in05_naive, S.in1_naive, ['mae_naive', 'in05_naive', 'in1_naive']),
+      noteRow(`歷史回測：${fmtN(S.eval_days)} 個交易日、${fmtN(S.eval_obs)} 筆；回測期間未載明。`),
+    ];
+    // 即時驗證：與 Section 6 校正建議同一樣本（自選檔），跳空超過 10.5% 的不算。
+    const ev = rows('open_eval'), vc = rows('validation_config');
+    if (ev && ev.length) {
+      const favCodes = ((vc && vc[0] && vc[0].favorite_codes) || []).map((c) => String(c).trim()).filter(Boolean);
+      const favSet = new Set(favCodes);
+      const scoped = favSet.size ? ev.filter((r) => favSet.has(String(r.ticker || '').split('.')[0])) : ev;
+      const v = scoped.filter((r) => !r.outlier);
+      if (v.length) {
+        const mean = (f) => v.reduce((a, r) => a + f(r), 0) / v.length;
+        const days = new Set(v.map((r) => r.date)).size;
+        const tag = `即時驗證・最近 ${days} 天 ${v.length} 筆${favSet.size ? '（自選）' : ''}`;
+        kids.push(
+          row(`本系統（${tag}）`, mean((r) => r.abs_err), mean((r) => (r.abs_err <= 0.005 ? 1 : 0)), mean((r) => (r.abs_err <= 0.01 ? 1 : 0)), null),
+          row(`直接猜開盤 = 昨收（${tag}）`, mean((r) => r.naive_abs), mean((r) => (r.naive_abs <= 0.005 ? 1 : 0)), mean((r) => (r.naive_abs <= 0.01 ? 1 : 0)), null),
+        );
+      }
+    }
+    tb.replaceChildren(...kids);
   });
 
   // ---------- 3. buy point & holding ----------
