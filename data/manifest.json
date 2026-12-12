@@ -33,6 +33,10 @@
    "kind": "file",
    "file": "data/validation/latest_report.json"
   },
+  "validation_config": {
+   "kind": "file",
+   "file": "data/validation_config.json"
+  },
   "calibration_candidates": {
    "kind": "file",
    "file": "data/validation/calibration_candidates.json"

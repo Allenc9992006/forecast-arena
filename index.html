@@ -304,9 +304,10 @@
         <tbody data-draw="conf_body" data-source="touch_summary"></tbody>
       </table></div>
       <h3>開盤預測誤差</h3>
+      <p class="sub">上半是歷史回測，下半是最近的即時驗證；兩組樣本與期間不同，請勿直接比較。</p>
       <div class="tw"><table>
         <thead><tr><th>方法</th><th>平均誤差</th><th>誤差 ≤ 0.5%</th><th>誤差 ≤ 1%</th></tr></thead>
-        <tbody data-draw="op_acc" data-source="open_summary"></tbody>
+        <tbody data-draw="op_acc" data-source="open_summary open_eval validation_config"></tbody>
       </table></div>
     </section>
 
