@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-12T15:40:53.663522+00:00",
+  "generated_at": "2026-12-13T14:33:02.524346+00:00",
   "source": "臺灣證券交易所 OpenAPI",
   "source_urls": [
     "https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL",
@@ -9741,8 +9741,8 @@
       "source": "TWSE OpenAPI",
       "eps": 2.21,
       "eps_period": "115 Q3",
-      "revenue_month": null,
-      "revenue_yoy_pct": null,
+      "revenue_month": "11511",
+      "revenue_yoy_pct": -13.870814117879263,
       "gross_margin": null,
       "gross_margin_period": "115 Q3",
       "operating_margin": null,
@@ -9821,8 +9821,8 @@
       "source": "TWSE OpenAPI",
       "eps": 3.18,
       "eps_period": "115 Q3",
-      "revenue_month": null,
-      "revenue_yoy_pct": null,
+      "revenue_month": "11511",
+      "revenue_yoy_pct": -37.85418442088382,
       "gross_margin": null,
       "gross_margin_period": "115 Q3",
       "operating_margin": null,
