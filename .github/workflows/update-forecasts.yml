@@ -68,8 +68,9 @@ jobs:
             data/daily_path.json \
             data/daily_hist.json \
             data/hold.json \
-            data/forecast.json \data/seed-openlog.json
-            data/market.json
+            data/forecast.json \
+            data/market.json \
+            data/seed-openlog.json
           git commit -m "Update daily forecasts"
           git push
 
