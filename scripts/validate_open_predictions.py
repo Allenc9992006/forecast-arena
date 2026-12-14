@@ -446,12 +446,15 @@ def update_seed_openlog(
     now_iso = datetime.now(timezone.utc).isoformat()
     existing = seed.get(latest_date) if isinstance(seed.get(latest_date), dict) else {}
     entry = dict(existing)
-    if pred_items:
+    # Auto-locked preds (written pre-open by the forecast refresh) are immutable:
+    # validation only fills actuals. Only backfill preds when none were locked.
+    if pred_items and not entry.get("preds"):
         entry["preds"] = ";".join(pred_items)
         entry["pred_count"] = len(pred_items)
         if as_of:
             entry["as_of"] = as_of
         entry.setdefault("locked_at", now_iso)
+        entry.setdefault("lock_source", "validation backfill (no pre-open lock)")
     entry["actual"] = ";".join(actual_items)
     entry["actual_count"] = len(actual_items)
     entry["actual_at"] = now_iso

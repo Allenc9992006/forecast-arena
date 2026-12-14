@@ -40,6 +40,7 @@ HOLD_PATH = DATA / "hold.json"
 FORECAST_PATH = DATA / "forecast.json"
 MARKET_PATH = DATA / "market.json"
 QUOTES_PATH = DATA / "quotes.json"
+SEED_OPENLOG_PATH = DATA / "seed-openlog.json"
 
 TWSE_OPENAPI_URL = "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"
 TPEX_OPENAPI_URL = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
@@ -245,6 +246,48 @@ def fetch_taiwan_closes(market_by_code: dict[str, str]) -> tuple[str | None, dic
             return d_iso, merged, src
 
     return None, {}, "none"
+
+
+def fmt_compact(v) -> str:
+    x = num(v)
+    return "" if x is None or x <= 0 else f"{x:.6g}"
+
+
+def lock_predictions(open_pred, touch, open_date: str, as_of: str, overnight_status: str) -> int:
+    """Auto-lock the open predictions for open_date into data/seed-openlog.json.
+
+    Runs on every forecast refresh (16:10 post-close and 08:15 pre-open), so the
+    final pre-open version is locked before the 09:00 Taiwan open without any
+    manual step. Existing actuals for the day are preserved; the validation
+    workflow only fills actuals and never rewrites locked preds.
+    """
+    touch_by_tk = {r["ticker"]: r for r in touch if str(r.get("open_date") or "") == open_date}
+    items = []
+    for r in open_pred:
+        if str(r.get("open_date") or "") != open_date:
+            continue
+        tk = str(r.get("ticker") or "").strip()
+        po, lc = fmt_compact(r.get("pred_open")), fmt_compact(r.get("last_close"))
+        if not tk or not po or not lc:
+            continue
+        t = touch_by_tk.get(tk) or {}
+        items.append(f"{tk}|{po}|{lc}|{fmt_compact(t.get('floor_price'))}|{fmt_compact(t.get('buy70_price'))}")
+    if not items:
+        return 0
+    seed = load_json(SEED_OPENLOG_PATH, {})
+    if not isinstance(seed, dict):
+        seed = {}
+    entry = dict(seed.get(open_date) or {})
+    entry["preds"] = ";".join(items)
+    entry["pred_count"] = len(items)
+    entry["as_of"] = as_of
+    entry["locked_at"] = datetime.now(timezone.utc).isoformat()
+    entry["lock_source"] = "auto (GitHub Actions forecast refresh)"
+    entry["overnight_status"] = overnight_status
+    seed[open_date] = entry
+    keep = sorted(seed.keys())[-30:]
+    write_json(SEED_OPENLOG_PATH, {d: seed[d] for d in keep}, compact=True)
+    return len(items)
 
 
 def main() -> None:
@@ -495,6 +538,7 @@ def main() -> None:
     write_json(TOUCH_PATH, touch, compact=True)
     write_json(HOLD_PATH, hold, compact=True)
     write_json(OPEN_SUMMARY_PATH, open_summary)
+    locked = lock_predictions(open_pred, touch, cur_open_date, cur_as_of, overnight_status)
 
     print(json.dumps({
         "rolled": rolled,
@@ -507,6 +551,7 @@ def main() -> None:
         "mkt_pred_gap": round(mkt_pred_gap, 6),
         "spx_overnight": round(spx_on, 6),
         "sox_overnight": round(sox_on, 6),
+        "auto_locked": locked,
     }, ensure_ascii=False))
 
 
