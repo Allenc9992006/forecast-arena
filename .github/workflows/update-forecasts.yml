@@ -52,7 +52,8 @@ jobs:
             data/daily_hist.json \
             data/hold.json \
             data/forecast.json \
-            data/market.json; then
+            data/market.json \
+            data/seed-openlog.json; then
             echo "Daily forecasts are unchanged."
             exit 0
           fi
@@ -67,7 +68,7 @@ jobs:
             data/daily_path.json \
             data/daily_hist.json \
             data/hold.json \
-            data/forecast.json \
+            data/forecast.json \data/seed-openlog.json
             data/market.json
           git commit -m "Update daily forecasts"
           git push
