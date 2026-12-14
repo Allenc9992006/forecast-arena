@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-12T00:43:12.240239+00:00",
+  "generated_at": "2026-12-14T07:55:29.772151+00:00",
   "definition": "next trading-day open prediction hit if absolute error <= configured tolerance",
   "tolerance": 0.01,
   "window_days": 60,
-  "eligible_observations": 20,
-  "intercept": 0.00795689105320408,
-  "slope": 1.551868290674104,
+  "eligible_observations": 24,
+  "intercept": 0.006724274886101283,
+  "slope": 1.516770425429268,
   "status": "candidate_only",
   "note": "This is not applied automatically because the repository has no model-generation source."
 }
