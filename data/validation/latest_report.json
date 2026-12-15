@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T04:01:25.113995+00:00",
+  "generated_at": "2026-12-15T07:53:49.404929+00:00",
   "validated_market_date": "2026-12-15",
   "new_observations": 4,
   "scope": "configured favorite_codes",
@@ -14,23 +14,23 @@
     "observations": 28,
     "days": 7,
     "hit_rate": 0.25,
-    "mae": 0.023680252597989077,
-    "bias": -0.0015037110741104587
+    "mae": 0.02368025032448964,
+    "bias": -0.001503713347609895
   },
   "latest_day": {
     "observations": 4,
     "days": 1,
     "hit_rate": 0.5,
-    "mae": 0.01064959193589482,
-    "bias": 0.004102034223536666
+    "mae": 0.010649589117283031,
+    "bias": 0.004102005213156346
   },
   "floor_rolling": {
-    "observations": 25,
+    "observations": 27,
     "days": 7,
-    "floor_held_rate": 0.84
+    "floor_held_rate": 0.8518518518518519
   },
   "floor_latest_day": {
-    "observations": 1,
+    "observations": 3,
     "days": 1,
     "floor_held_rate": 1.0
   },
