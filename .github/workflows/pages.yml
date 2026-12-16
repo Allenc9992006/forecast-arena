@@ -50,11 +50,11 @@ jobs:
         continue-on-error: true
         uses: actions/deploy-pages@v4
 
-       - name: Wait before deploy retry
-         if: steps.deployment.outcome == 'failure'
-         run: sleep 30
+      - name: Wait before deploy retry
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
 
-        - name: Deploy to GitHub Pages (retry)
-         if: steps.deployment.outcome == 'failure'
-         id: deployment_retry
-     uses: actions/deploy-pages@v4
+      - name: Deploy to GitHub Pages (retry)
+        if: steps.deployment.outcome == 'failure'
+        id: deployment_retry
+        uses: actions/deploy-pages@v4
