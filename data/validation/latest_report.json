@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-17T14:53:35.385594+00:00",
+  "generated_at": "2026-12-17T15:12:42.352590+00:00",
   "validated_market_date": "2026-12-17",
-  "new_observations": 0,
+  "new_observations": 1,
   "scope": "configured favorite_codes",
   "favorite_codes_configured": [
     "2330",
@@ -11,28 +11,28 @@
   ],
   "definition": "absolute prediction error <= 1.00%",
   "rolling": {
-    "observations": 32,
-    "days": 8,
-    "hit_rate": 0.34375,
-    "mae": 0.02113606305594669,
-    "bias": -0.0012018285084849784
+    "observations": 33,
+    "days": 9,
+    "hit_rate": 0.36363636363636365,
+    "mae": 0.02060441906680867,
+    "bias": -0.0012742522329064038
   },
   "latest_day": {
-    "observations": 0,
-    "days": 0,
-    "hit_rate": null,
-    "mae": null,
-    "bias": null
+    "observations": 1,
+    "days": 1,
+    "hit_rate": 1.0,
+    "mae": 0.003591811414392021,
+    "bias": -0.003591811414392021
   },
   "floor_rolling": {
-    "observations": 29,
-    "days": 8,
-    "floor_held_rate": 0.8620689655172413
+    "observations": 30,
+    "days": 9,
+    "floor_held_rate": 0.8666666666666667
   },
   "floor_latest_day": {
-    "observations": 0,
-    "days": 0,
-    "floor_held_rate": null
+    "observations": 1,
+    "days": 1,
+    "floor_held_rate": 1.0
   },
   "publication_gate": {
     "target_hit_rate": 0.8,
@@ -41,10 +41,10 @@
     "note": "Passing this diagnostic gate does not constitute an investment recommendation."
   },
   "pipeline_health": {
-    "status": "awaiting_matching_market_date",
+    "status": "matched",
     "quote_source_used": "TWSE/TPEX official daily quote OpenAPI",
     "prediction_open_dates": [
-      "2026-12-18"
+      "2026-12-17"
     ],
     "latest_market_date": "2026-12-17",
     "configured_codes_found": [
