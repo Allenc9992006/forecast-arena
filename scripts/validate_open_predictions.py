@@ -219,6 +219,45 @@ def main() -> None:
             print(f"TWSE MIS fallback unavailable: {exc}", file=sys.stderr)
     if not latest_date or not quotes:
         raise RuntimeError("both TWSE/TPEX OpenAPI and TWSE MIS returned no dated opening prices")
+    if latest_date not in prediction_open_dates:
+        # The daily forecast refresh may already have rolled open_pred.json
+        # to the next open date before this validation runs (for example
+        # when the scheduled run starts late), leaving the latest market
+        # date unmatched. Fall back to the pre-open locked predictions in
+        # seed-openlog.json (ticker|pred_open|last_close|floor|buy70).
+        seed_log = load_json(SEED_OPENLOG_PATH, {})
+        locked_entry = seed_log.get(latest_date) if isinstance(seed_log, dict) else None
+        raw_preds = locked_entry.get("preds") if isinstance(locked_entry, dict) else None
+        if isinstance(raw_preds, str):
+            raw_preds = raw_preds.split(";")
+        locked_preds = []
+        locked_touches = []
+        for raw in raw_preds or []:
+            parts = str(raw).split("|")
+            if len(parts) < 3 or not parts[0].strip():
+                continue
+            ticker = parts[0].strip()
+            locked_preds.append({
+                "ticker": ticker,
+                "open_date": latest_date,
+                "as_of": locked_entry.get("as_of"),
+                "pred_open": num(parts[1]),
+                "last_close": num(parts[2]),
+            })
+            if len(parts) > 3 and num(parts[3]):
+                locked_touches.append({
+                    "ticker": ticker,
+                    "open_date": latest_date,
+                    "floor_price": num(parts[3]),
+                    "buy70_price": num(parts[4]) if len(parts) > 4 else None,
+                })
+        if locked_preds:
+            predictions = locked_preds
+            touches = locked_touches
+            prediction_open_dates = [latest_date]
+            pred_codes = {ticker_code(str(p.get("ticker") or "")) for p in predictions}
+            touch_by_key = {(t["ticker"], t["open_date"]): t for t in touches}
+            print(f"Using {len(locked_preds)} locked seed-openlog predictions for {latest_date}")
     rows = []
     for p in predictions:
         target = str(p.get("open_date") or "")
