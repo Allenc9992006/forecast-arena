@@ -72,7 +72,8 @@ jobs:
             data/market.json \
             data/seed-openlog.json
           git commit -m "Update daily forecasts"
-          git push
+          git pull --rebase origin main
+          git push || (git pull --rebase origin main && git push)
 
       - name: Open monitoring issue on failure
         if: failure()
