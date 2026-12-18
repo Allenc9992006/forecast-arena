@@ -14,14 +14,14 @@
     "mae_improvement": 0.03720269896272188,
     "open_date": "2026-12-21",
     "as_of": "2026-12-18",
-    "mkt_pred_gap": 0.0010062730574048986,
-    "spx_overnight": 0.0028485673403857437,
-    "sox_overnight": -0.02369912525009954,
+    "mkt_pred_gap": 0.007644108266880416,
+    "spx_overnight": 0.013403546067387362,
+    "sox_overnight": -0.014515148233208985,
     "coef_spx": 0.5859521971962355,
     "coef_sox": 0.049338345707534224,
     "overnight_status": "us_closed",
     "us_close_date": "2026-12-18",
-    "updated_at": "2026-12-18T23:00:57.827652+08:00",
+    "updated_at": "2026-12-19T00:29:04.563210+08:00",
     "close_source": "TWSE MIS 收盤快照 + TPEx OpenAPI"
   }
 ]
