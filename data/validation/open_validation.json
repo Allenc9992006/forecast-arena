@@ -924,20 +924,20 @@
       "date": "2026-12-21",
       "ticker": "3324.TWO",
       "code": "3324",
-      "pred_open": 904.374822874063,
+      "pred_open": 904.375,
       "last_close": 886.0,
       "actual_open": 910.0,
-      "error": -0.0061815133252054455,
-      "abs_error": 0.0061815133252054455,
+      "error": -0.006181318681318659,
+      "abs_error": 0.006181318681318659,
       "hit_1pct": 1,
-      "pred_gap": 0.02073907773596284,
+      "pred_gap": 0.02073927765237027,
       "actual_gap": 0.02708803611738153,
-      "floor_price": 837.3689001124799,
+      "floor_price": 837.369,
       "actual_close": 914.0,
-      "floor_diff": 76.63109988752012,
-      "floor_diff_pct": 0.0915141461275033,
+      "floor_diff": 76.63099999999997,
+      "floor_diff_pct": 0.09151401592368469,
       "floor_held": 1,
-      "source": "TWSE MIS official exchange quote"
+      "source": "TWSE/TPEX official daily quote OpenAPI"
     }
   ],
   "days": [
