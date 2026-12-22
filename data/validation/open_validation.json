@@ -1013,7 +1013,7 @@
       "floor_diff": -9.327999999999975,
       "floor_diff_pct": -0.010956998947526664,
       "floor_held": 0,
-      "source": "TWSE MIS official exchange quote"
+      "source": "TWSE/TPEX official daily quote OpenAPI"
     }
   ],
   "days": [

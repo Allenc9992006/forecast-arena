@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-22T09:02:21.510350+00:00",
+  "generated_at": "2026-12-22T15:13:15.654817+00:00",
   "validated_market_date": "2026-12-22",
-  "new_observations": 4,
+  "new_observations": 1,
   "scope": "configured favorite_codes",
   "favorite_codes_configured": [
     "2330",
@@ -18,11 +18,11 @@
     "bias": 0.0003366416957582589
   },
   "latest_day": {
-    "observations": 4,
+    "observations": 1,
     "days": 1,
-    "hit_rate": 0.25,
-    "mae": 0.016474925807472673,
-    "bias": 0.016474925807472673
+    "hit_rate": 0.0,
+    "mae": 0.016626106194690182,
+    "bias": 0.016626106194690182
   },
   "floor_rolling": {
     "observations": 42,
@@ -30,9 +30,9 @@
     "floor_held_rate": 0.8333333333333334
   },
   "floor_latest_day": {
-    "observations": 4,
+    "observations": 1,
     "days": 1,
-    "floor_held_rate": 0.5
+    "floor_held_rate": 0.0
   },
   "publication_gate": {
     "target_hit_rate": 0.8,
@@ -42,7 +42,7 @@
   },
   "pipeline_health": {
     "status": "matched",
-    "quote_source_used": "TWSE MIS official exchange quote",
+    "quote_source_used": "TWSE/TPEX official daily quote OpenAPI",
     "prediction_open_dates": [
       "2026-12-22"
     ],
@@ -55,13 +55,12 @@
     ],
     "configured_codes_missing": [],
     "quote_counts_by_market": {
-      "TWSE": 3,
-      "TPEX": 1
+      "TWSE": 0,
+      "TPEX": 5194
     }
   },
   "sources": [
     "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
-    "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes",
-    "https://mis.twse.com.tw/stock/api/getStockInfo.jsp"
+    "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
   ]
 }
