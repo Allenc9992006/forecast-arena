@@ -12,16 +12,16 @@
     "mkt_mae_naive": 0.0022112841987530865,
     "mkt_r2": 0.49353695258372854,
     "mae_improvement": 0.03720269896272188,
-    "open_date": "2026-12-24",
-    "as_of": "2026-12-23",
-    "mkt_pred_gap": -0.0027727555475008637,
-    "spx_overnight": -0.0016097183723693398,
-    "sox_overnight": -0.047345769235776936,
+    "open_date": "2026-12-25",
+    "as_of": "2026-12-24",
+    "mkt_pred_gap": 0.0005064244,
+    "spx_overnight": 0.0,
+    "sox_overnight": 0.0,
     "coef_spx": 0.5859521971962355,
     "coef_sox": 0.049338345707534224,
-    "overnight_status": "us_closed",
+    "overnight_status": "pending_us_close",
     "us_close_date": "2026-12-23",
-    "updated_at": "2026-12-24T01:31:20.790677+08:00",
+    "updated_at": "2026-12-24T14:01:23.479666+08:00",
     "close_source": "TWSE MIS 收盤快照（quotes.json）"
   }
 ]
