@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-24T17:25:16.705495+00:00",
+  "generated_at": "2026-12-25T14:59:43.012360+00:00",
   "validated_market_date": "2026-12-24",
-  "new_observations": 1,
+  "new_observations": 4,
   "scope": "configured favorite_codes",
   "favorite_codes_configured": [
     "2330",
@@ -18,11 +18,11 @@
     "bias": 0.0009464893003176659
   },
   "latest_day": {
-    "observations": 1,
+    "observations": 4,
     "days": 1,
     "hit_rate": 0.0,
-    "mae": 0.023050518134714926,
-    "bias": -0.023050518134714926
+    "mae": 0.04060090693865345,
+    "bias": 0.0033972480428962337
   },
   "floor_rolling": {
     "observations": 50,
@@ -30,7 +30,7 @@
     "floor_held_rate": 0.84
   },
   "floor_latest_day": {
-    "observations": 1,
+    "observations": 4,
     "days": 1,
     "floor_held_rate": 1.0
   },
@@ -55,7 +55,7 @@
     ],
     "configured_codes_missing": [],
     "quote_counts_by_market": {
-      "TWSE": 0,
+      "TWSE": 1380,
       "TPEX": 4261
     }
   },

@@ -1108,7 +1108,7 @@
       "floor_diff": 128.45000000000005,
       "floor_diff_pct": 0.06449750194572079,
       "floor_held": 1,
-      "source": "TWSE MIS official exchange quote"
+      "source": "TWSE/TPEX official daily quote OpenAPI"
     },
     {
       "date": "2026-12-24",
@@ -1127,7 +1127,7 @@
       "floor_diff": 10.857,
       "floor_diff_pct": 0.0718326353188703,
       "floor_held": 1,
-      "source": "TWSE MIS official exchange quote"
+      "source": "TWSE/TPEX official daily quote OpenAPI"
     },
     {
       "date": "2026-12-24",
@@ -1146,7 +1146,7 @@
       "floor_diff": 0.8020800000000001,
       "floor_diff_pct": 0.09573736679271239,
       "floor_held": 1,
-      "source": "TWSE MIS official exchange quote"
+      "source": "TWSE/TPEX official daily quote OpenAPI"
     },
     {
       "date": "2026-12-24",
