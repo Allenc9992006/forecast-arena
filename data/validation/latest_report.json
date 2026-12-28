@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-25T17:20:27.236942+00:00",
-  "validated_market_date": "2026-12-24",
-  "new_observations": 4,
+  "generated_at": "2026-12-28T09:20:45.101975+00:00",
+  "validated_market_date": "2026-12-28",
+  "new_observations": 0,
   "scope": "configured favorite_codes",
   "favorite_codes_configured": [
     "2330",
@@ -18,11 +18,11 @@
     "bias": 0.0009464893003176659
   },
   "latest_day": {
-    "observations": 4,
-    "days": 1,
-    "hit_rate": 0.0,
-    "mae": 0.04060090693865345,
-    "bias": 0.0033972480428962337
+    "observations": 0,
+    "days": 0,
+    "hit_rate": null,
+    "mae": null,
+    "bias": null
   },
   "floor_rolling": {
     "observations": 50,
@@ -30,9 +30,9 @@
     "floor_held_rate": 0.84
   },
   "floor_latest_day": {
-    "observations": 4,
-    "days": 1,
-    "floor_held_rate": 1.0
+    "observations": 0,
+    "days": 0,
+    "floor_held_rate": null
   },
   "publication_gate": {
     "target_hit_rate": 0.8,
@@ -41,12 +41,12 @@
     "note": "Passing this diagnostic gate does not constitute an investment recommendation."
   },
   "pipeline_health": {
-    "status": "matched",
-    "quote_source_used": "TWSE/TPEX official daily quote OpenAPI",
+    "status": "awaiting_matching_market_date",
+    "quote_source_used": "TWSE MIS official exchange quote",
     "prediction_open_dates": [
-      "2026-12-24"
+      "2026-12-29"
     ],
-    "latest_market_date": "2026-12-24",
+    "latest_market_date": "2026-12-28",
     "configured_codes_found": [
       "2330",
       "2449",
@@ -55,12 +55,13 @@
     ],
     "configured_codes_missing": [],
     "quote_counts_by_market": {
-      "TWSE": 1380,
-      "TPEX": 4261
+      "TWSE": 3,
+      "TPEX": 1
     }
   },
   "sources": [
     "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
-    "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
+    "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes",
+    "https://mis.twse.com.tw/stock/api/getStockInfo.jsp"
   ]
 }
