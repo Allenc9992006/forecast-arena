@@ -19,7 +19,7 @@ import json
 import math
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -212,7 +212,7 @@ def main() -> None:
     if latest_date not in prediction_open_dates or any(market_counts.get(m, 0) == 0 for m in URLS):
         try:
             mis_date, mis_quotes, mis_counts = fetch_mis_rows(target_preds)
-            if mis_date and (mis_date in prediction_open_dates or mis_date > latest_date):
+            if mis_date and (mis_date in prediction_open_dates or mis_date >= latest_date):
                 latest_date, quotes, market_counts = mis_date, mis_quotes, mis_counts
                 used_mis = True
         except Exception as exc:  # pragma: no cover
@@ -227,6 +227,35 @@ def main() -> None:
         # seed-openlog.json (ticker|pred_open|last_close|floor|buy70).
         seed_log = load_json(SEED_OPENLOG_PATH, {})
         locked_entry = seed_log.get(latest_date) if isinstance(seed_log, dict) else None
+        relabel_from = None
+        if not (isinstance(locked_entry, dict) and locked_entry.get("preds")) and isinstance(seed_log, dict):
+            # Holiday mislabel: predictions locked pre-open for a date that
+            # turned out to be a market holiday (e.g. locked for 2026-12-25,
+            # Constitution Day) are in substance predictions for the next
+            # trading day's open. Accept the newest such entry only when it
+            # was locked before latest_date's 09:00 Taipei open, has no
+            # actuals yet, and its as_of predates latest_date -- never
+            # relabel anything computed with latest_date data.
+            open_cutoff = datetime.fromisoformat(latest_date).replace(
+                tzinfo=timezone(timedelta(hours=8))) + timedelta(hours=9)
+            for cand_date in sorted(seed_log, reverse=True):
+                cand = seed_log.get(cand_date)
+                if cand_date >= latest_date or not isinstance(cand, dict):
+                    continue
+                if not cand.get("preds") or cand.get("actual"):
+                    continue
+                if str(cand.get("as_of") or "") >= latest_date:
+                    continue
+                try:
+                    locked_at = datetime.fromisoformat(str(cand.get("locked_at") or ""))
+                except ValueError:
+                    continue
+                if locked_at.tzinfo is None:
+                    locked_at = locked_at.replace(tzinfo=timezone.utc)
+                if locked_at >= open_cutoff:
+                    continue
+                locked_entry, relabel_from = cand, cand_date
+                break
         raw_preds = locked_entry.get("preds") if isinstance(locked_entry, dict) else None
         if isinstance(raw_preds, str):
             raw_preds = raw_preds.split(";")
@@ -258,6 +287,19 @@ def main() -> None:
             pred_codes = {ticker_code(str(p.get("ticker") or "")) for p in predictions}
             touch_by_key = {(t["ticker"], t["open_date"]): t for t in touches}
             print(f"Using {len(locked_preds)} locked seed-openlog predictions for {latest_date}")
+            if relabel_from:
+                entry = dict(seed_log.pop(relabel_from))
+                entry["relabeled_from"] = relabel_from
+                entry["relabel_note"] = (
+                    f"Locked pre-open for {relabel_from} (market holiday); "
+                    f"relabeled to next trading day {latest_date} without "
+                    "changing preds/as_of/locked_at."
+                )
+                seed_log[latest_date] = entry
+                SEED_OPENLOG_PATH.write_text(
+                    json.dumps(seed_log, ensure_ascii=False, separators=(",", ":")) + "\n",
+                    encoding="utf-8")
+                print(f"Relabeled holiday-locked entry {relabel_from} -> {latest_date}")
     rows = []
     for p in predictions:
         target = str(p.get("open_date") or "")
@@ -497,7 +539,7 @@ def update_seed_openlog(
     entry["actual"] = ";".join(actual_items)
     entry["actual_count"] = len(actual_items)
     entry["actual_at"] = now_iso
-    entry["actual_source"] = "GitHub Actions 自動驗證（TWSE/TPEX 官方行情）" if not used_mis else "GitHub Actions 自動驗證（TWSE MIS 官方行情）"
+    entry["actual_source"] = "自動驗證（TWSE/TPEX 官方行情）" if not used_mis else "自動驗證（TWSE MIS 官方行情）"
     seed[latest_date] = entry
 
     keep_days = sorted(seed.keys())[-window_days:]

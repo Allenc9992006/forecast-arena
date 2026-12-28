@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-28T09:56:38.330211+00:00",
+  "generated_at": "2026-12-28T10:13:47.918223+00:00",
   "validated_market_date": "2026-12-28",
-  "new_observations": 0,
+  "new_observations": 4,
   "scope": "configured favorite_codes",
   "favorite_codes_configured": [
     "2330",
@@ -11,28 +11,28 @@
   ],
   "definition": "absolute prediction error <= 1.00%",
   "rolling": {
-    "observations": 53,
-    "days": 14,
-    "hit_rate": 0.39622641509433965,
-    "mae": 0.0197678904229255,
-    "bias": 0.0009464893003176659
+    "observations": 57,
+    "days": 15,
+    "hit_rate": 0.38596491228070173,
+    "mae": 0.02087574987557351,
+    "bias": 0.0006991301276703519
   },
   "latest_day": {
-    "observations": 0,
-    "days": 0,
-    "hit_rate": null,
-    "mae": null,
-    "bias": null
+    "observations": 4,
+    "days": 1,
+    "hit_rate": 0.25,
+    "mae": 0.03555488762315964,
+    "bias": -0.002578378909906559
   },
   "floor_rolling": {
-    "observations": 50,
-    "days": 14,
-    "floor_held_rate": 0.84
+    "observations": 53,
+    "days": 15,
+    "floor_held_rate": 0.8490566037735849
   },
   "floor_latest_day": {
-    "observations": 0,
-    "days": 0,
-    "floor_held_rate": null
+    "observations": 3,
+    "days": 1,
+    "floor_held_rate": 1.0
   },
   "publication_gate": {
     "target_hit_rate": 0.8,
@@ -41,10 +41,10 @@
     "note": "Passing this diagnostic gate does not constitute an investment recommendation."
   },
   "pipeline_health": {
-    "status": "awaiting_matching_market_date",
-    "quote_source_used": "TWSE/TPEX official daily quote OpenAPI",
+    "status": "matched",
+    "quote_source_used": "TWSE MIS official exchange quote",
     "prediction_open_dates": [
-      "2026-12-29"
+      "2026-12-28"
     ],
     "latest_market_date": "2026-12-28",
     "configured_codes_found": [
@@ -55,12 +55,13 @@
     ],
     "configured_codes_missing": [],
     "quote_counts_by_market": {
-      "TWSE": 0,
-      "TPEX": 4456
+      "TWSE": 3,
+      "TPEX": 1
     }
   },
   "sources": [
     "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
-    "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
+    "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes",
+    "https://mis.twse.com.tw/stock/api/getStockInfo.jsp"
   ]
 }
