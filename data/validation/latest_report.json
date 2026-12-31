@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-30T17:54:03.706899+00:00",
-  "validated_market_date": "2026-12-30",
+  "generated_at": "2026-12-31T09:02:09.668827+00:00",
+  "validated_market_date": "2026-12-31",
   "new_observations": 4,
   "scope": "configured favorite_codes",
   "favorite_codes_configured": [
@@ -11,23 +11,23 @@
   ],
   "definition": "absolute prediction error <= 1.00%",
   "rolling": {
-    "observations": 65,
-    "days": 17,
-    "hit_rate": 0.36923076923076925,
-    "mae": 0.02196035320384108,
-    "bias": -0.002444677384855616
+    "observations": 69,
+    "days": 18,
+    "hit_rate": 0.37681159420289856,
+    "mae": 0.021637647436861807,
+    "bias": -0.00247946476631267
   },
   "latest_day": {
     "observations": 4,
     "days": 1,
     "hit_rate": 0.5,
-    "mae": 0.02306082007514007,
-    "bias": -0.013373128062851264
+    "mae": 0.0163936787234486,
+    "bias": -0.0030447597149897976
   },
   "floor_rolling": {
-    "observations": 61,
-    "days": 17,
-    "floor_held_rate": 0.8688524590163934
+    "observations": 65,
+    "days": 18,
+    "floor_held_rate": 0.8769230769230769
   },
   "floor_latest_day": {
     "observations": 4,
@@ -44,9 +44,9 @@
     "status": "matched",
     "quote_source_used": "TWSE MIS official exchange quote",
     "prediction_open_dates": [
-      "2026-12-30"
+      "2026-12-31"
     ],
-    "latest_market_date": "2026-12-30",
+    "latest_market_date": "2026-12-31",
     "configured_codes_found": [
       "2330",
       "2449",
