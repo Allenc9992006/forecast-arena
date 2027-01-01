@@ -28,6 +28,9 @@ DAILY_URLS = {
     "TPEx": "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes",
 }
 BATCH_SIZE = 100
+# If more than this share of MIS batches fail, the run is treated as degraded
+# and must not replace a newer snapshot with older daily-close fallback data.
+MIS_DEGRADED_FAIL_RATIO = 0.5
 
 
 def fetch_json(url: str, timeout: int = 35, attempts: int = 3):
@@ -92,8 +95,10 @@ def fmt_date(val) -> str | None:
     return None
 
 
-def fetch_mis_quotes(stocks: list[dict]) -> dict[str, dict]:
+def fetch_mis_quotes(stocks: list[dict]) -> tuple[dict[str, dict], int, int]:
+    """Return (quotes by code, failed batch count, total batch count)."""
     by_code: dict[str, dict] = {}
+    failed_batches = 0
     priority: set[str] = set()
     if VALIDATION_CFG_PATH.exists():
         try:
@@ -119,6 +124,7 @@ def fetch_mis_quotes(stocks: list[dict]) -> dict[str, dict]:
             payload = fetch_json(url, timeout=25, attempts=3)
         except Exception as exc:
             print(f"MIS batch {bnum}/{total_batches} failed: {exc}", file=sys.stderr, flush=True)
+            failed_batches += 1
             continue
         for item in payload.get("msgArray") or []:
             code = str(item.get("c") or "").strip()
@@ -154,8 +160,22 @@ def fetch_mis_quotes(stocks: list[dict]) -> dict[str, dict]:
             time.sleep(0.6)
         if bnum == 1 or bnum % 5 == 0 or bnum == total_batches:
             print(f"MIS progress: batch {bnum}/{total_batches} ({len(by_code)} stocks)", flush=True)
-    print(f"TWSE MIS fetched: {len(by_code)} stocks", flush=True)
-    return by_code
+    print(f"TWSE MIS fetched: {len(by_code)} stocks ({failed_batches}/{total_batches} batches failed)", flush=True)
+    return by_code, failed_batches, total_batches
+
+
+def latest_quote_date(rows) -> str:
+    """Newest quote_date among quote rows (or dict values); empty string if none."""
+    return max((str(r.get("quote_date") or "") for r in rows), default="")
+
+
+def load_previous():
+    if not OUT_PATH.exists():
+        return None
+    try:
+        return json.loads(OUT_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
 
 
 def fetch_daily_fallback() -> dict[str, dict]:
@@ -206,11 +226,29 @@ def main() -> None:
     forecast = json.loads(FORECAST_PATH.read_text(encoding="utf-8"))
     with ThreadPoolExecutor(max_workers=2) as pool:
         fut_daily = pool.submit(fetch_daily_fallback)
-        mis = fetch_mis_quotes(forecast)
+        mis, mis_failed, mis_total = fetch_mis_quotes(forecast)
         daily = fut_daily.result()
 
     if not mis and not daily:
         raise RuntimeError("both TWSE MIS and official daily quote endpoints failed")
+
+    previous = load_previous()
+
+    # Degraded MIS run: most intraday batches failed, so the result would be
+    # mostly daily-close fallback. Only write it if that fallback is at least as
+    # recent as the snapshot already on disk; otherwise keep the newer snapshot.
+    mis_degraded = mis_total > 0 and mis_failed > mis_total * MIS_DEGRADED_FAIL_RATIO
+    if mis_degraded and previous and previous.get("rows"):
+        prev_date = latest_quote_date(previous["rows"])
+        daily_date = latest_quote_date(daily.values())
+        if daily_date < prev_date:
+            print(
+                f"::warning::TWSE MIS degraded ({mis_failed}/{mis_total} batches failed); "
+                f"daily fallback ({daily_date or 'none'}) is older than existing snapshot ({prev_date}). "
+                "Keeping existing quotes.json.",
+                flush=True,
+            )
+            return
 
     rows: list[dict] = []
     with_trade = 0
@@ -269,13 +307,6 @@ def main() -> None:
 
     if not rows:
         raise RuntimeError("no stock quotes matched forecast.json")
-
-    previous = None
-    if OUT_PATH.exists():
-        try:
-            previous = json.loads(OUT_PATH.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            previous = None
 
     generated_at = datetime.now(timezone.utc).isoformat()
     if previous and previous.get("rows") == rows:
