@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T15:57:31.168427+00:00",
+  "generated_at": "2027-01-01T16:55:49.968254+00:00",
   "definition": "next trading-day open prediction hit if absolute error <= configured tolerance",
   "tolerance": 0.01,
   "window_days": 60,
